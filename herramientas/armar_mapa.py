@@ -122,6 +122,8 @@ def principal(entrada, salida):
             nombre = t.get("name") or t.get("ref") or ""
             if clase <= 1 and t.get("ref"):
                 nombre = t.get("name") or "Ruta " + t.get("ref")
+            for largo, corto in (("Avenida ", "Av. "), ("Boulevard ", "Bv. "), ("Bulevar ", "Bv. "), ("Intendente ", "Int. "), ("Presidente ", "Pte. "), ("General ", "Gral. ")):
+                nombre = nombre.replace(largo, corto)
             pts = [unidades(n.lon, n.lat) for n in w.nodes if n.location.valid()]
             if len(pts) > 1:
                 m.calle(clase, nombre, t.get("oneway") == "yes", pts)
