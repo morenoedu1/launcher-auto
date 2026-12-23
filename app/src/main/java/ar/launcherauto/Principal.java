@@ -1,0 +1,283 @@
+package ar.launcherauto;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.res.AssetFileDescriptor;
+import android.graphics.drawable.Drawable;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Toast;
+
+import java.io.EOFException;
+import java.io.FileInputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Executors;
+
+import ar.launcherauto.motor.Guia;
+import ar.launcherauto.motor.Mapa;
+import ar.launcherauto.motor.Motor;
+
+public final class Principal extends Activity implements LocationListener {
+    private static final String[] AUTOS = {"Azul oscuro", "Celeste", "Blanco", "Gris plata", "Negro", "Rojo", "Verde", "Naranja"};
+    private static final int[] AUTO = {0xFF1C3F7C, 0xFF4F9BD9, 0xFFDFE4E8, 0xFF8D979F, 0xFF23272C, 0xFFB3231F, 0xFF1F6B4A, 0xFFD9661F};
+    private static final String[] TONOS = {"Miel", "Azul", "Turquesa", "Verde", "Rojo", "Violeta", "Rosa", "Plata"};
+    private static final int[] TONO = {0xFFF5A623, 0xFF4DA3FF, 0xFF2EC9C0, 0xFF57CF6B, 0xFFFF6257, 0xFFA98BFF, 0xFFFF7FB8, 0xFFC3CCD4};
+    /** Apps que se ponen solas la primera vez, si están instaladas. */
+    private static final String[] DE_FABRICA = {null, "com.google.android.youtube", "com.spotify.music", "com.google.android.apps.maps", null, null};
+    private static final int VERDE = 0xFF8BE0AB, AMBAR = 0xFFFFCA7B;
+
+    private SharedPreferences datos;
+    private LocationManager gps;
+    private Mapa mapa;
+    private Guia guia;
+    private Motor motor;
+    private Pantalla pantalla;
+    private AssetFileDescriptor archivo;
+    private long ultimaLectura;
+    private boolean pidiendo;
+    private final Handler reloj = new Handler(Looper.getMainLooper());
+    private final Runnable cadaSegundo = new Runnable() {
+        @Override public void run() {
+            actualizarEstado();
+            reloj.postDelayed(this, 1000);
+        }
+    };
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams a = getWindow().getAttributes();
+            a.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(a);
+        }
+        datos = getSharedPreferences("launcher", MODE_PRIVATE);
+        gps = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        try {
+            archivo = getAssets().openFd("calles.bin");
+            final long base = archivo.getStartOffset();
+            final FileChannel canal = new FileInputStream(archivo.getFileDescriptor()).getChannel();
+            mapa = new Mapa((pos, bytes) -> {
+                ByteBuffer d = ByteBuffer.wrap(bytes);
+                while (d.hasRemaining()) if (canal.read(d, base + pos + d.position()) < 0) throw new EOFException();
+            }, Executors.newSingleThreadExecutor());
+        } catch (Exception e) {
+            new AlertDialog.Builder(this).setTitle("No se pudo abrir el mapa").setMessage(String.valueOf(e)).setPositiveButton("Cerrar", (d, w) -> finish()).show();
+            return;
+        }
+        guia = new Guia(mapa);
+        // hasta que el GPS se ubique, mostramos el último lugar (la primera vez, Venado Tuerto)
+        guia.ubicar(Double.parseDouble(datos.getString("lat", "-33.7456")), Double.parseDouble(datos.getString("lon", "-61.9688")));
+        motor = new Motor(mapa, guia);
+        motor.auto = AUTO[datos.getInt("auto", 0)];
+        motor.acento = TONO[datos.getInt("tono", 0)];
+        pantalla = new Pantalla(this, motor, guia, this::tocado);
+        setContentView(pantalla);
+        cargarBotones();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (pantalla == null) return;
+        pantallaCompleta();
+        cargarBotones(); // por si se instaló o sacó alguna app
+        pantalla.andar(true);
+        reloj.post(cadaSegundo);
+        escucharGps();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (pantalla == null) return;
+        pantalla.andar(false);
+        reloj.removeCallbacks(cadaSegundo);
+        gps.removeUpdates(this);
+        guardarLugar();
+    }
+
+    @Override public void onWindowFocusChanged(boolean f) { if (f) pantallaCompleta(); }
+
+    @SuppressWarnings("deprecation")
+    private void pantallaCompleta() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    // ---- GPS ----
+    private boolean permiso() { return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
+
+    @SuppressLint("MissingPermission")
+    private void escucharGps() {
+        if (!permiso()) {
+            if (!pidiendo) {
+                pidiendo = true;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
+            }
+            return;
+        }
+        try {
+            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0, this);
+        } catch (IllegalArgumentException e) {
+            Toast.makeText(this, "Este equipo no tiene GPS", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (permiso()) escucharGps(); }
+
+    @Override public void onLocationChanged(Location l) {
+        ultimaLectura = SystemClock.elapsedRealtime();
+        if (guia.simula || l.hasAccuracy() && l.getAccuracy() > 60) return;
+        guia.gps(l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() * 3.6 : 0, l.hasBearing() ? l.getBearing() : -1);
+    }
+
+    @Override public void onStatusChanged(String p, int s, Bundle b) { }
+    @Override public void onProviderEnabled(String p) { }
+    @Override public void onProviderDisabled(String p) { }
+
+    private void guardarLugar() {
+        if (guia.simula) return;
+        datos.edit().putString("lat", String.valueOf(guia.y / Mapa.UNI - 90)).putString("lon", String.valueOf(guia.x / Mapa.UNI - 180)).apply();
+    }
+
+    private void actualizarEstado() {
+        motor.hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
+        boolean hay = ultimaLectura > 0 && SystemClock.elapsedRealtime() - ultimaLectura < 5000;
+        motor.estado = guia.simula ? "Simulación" : !permiso() ? "Falta permiso de GPS" : !gps.isProviderEnabled(LocationManager.GPS_PROVIDER) ? "GPS apagado" : hay ? "GPS listo" : "Buscando GPS…";
+        motor.colorEstado = hay && !guia.simula ? VERDE : AMBAR;
+        ConnectivityManager m = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork());
+        motor.internet = n != null && n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    // ---- botones ----
+    private void cargarBotones() {
+        PackageManager pm = getPackageManager();
+        SharedPreferences.Editor e = datos.edit();
+        for (int i = 0; i < 6; i++) {
+            String s = datos.getString("boton" + i, null);
+            if (s == null && DE_FABRICA[i] != null) {
+                Intent in = pm.getLaunchIntentForPackage(DE_FABRICA[i]);
+                if (in != null && in.getComponent() != null) e.putString("boton" + i, s = in.getComponent().flattenToString());
+            }
+            Drawable icono = null;
+            String nombre = null;
+            if ("todas".equals(s) || s == null && i == 4) {
+                icono = getDrawable(R.drawable.todas);
+                nombre = "Todas";
+            } else if (s != null) {
+                try {
+                    ComponentName c = ComponentName.unflattenFromString(s);
+                    icono = pm.getActivityIcon(c);
+                    nombre = pm.getActivityInfo(c, 0).loadLabel(pm).toString();
+                } catch (Exception x) {
+                    icono = null; // la app ya no está
+                }
+            }
+            pantalla.pintor.iconos[i] = icono;
+            motor.nombres[i] = nombre;
+        }
+        e.apply();
+        pantalla.rehacerFondo();
+    }
+
+    private void tocado(int i, boolean largo) {
+        if (i == Motor.AJUSTES) { ajustes(); return; }
+        String s = datos.getString("boton" + i, i == 4 ? "todas" : null);
+        if (largo || motor.nombres[i] == null) elegirApp(i);
+        else if ("todas".equals(s)) verTodas();
+        else abrir(ComponentName.unflattenFromString(s));
+    }
+
+    private void abrir(ComponentName c) {
+        try {
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+        } catch (Exception e) {
+            Toast.makeText(this, "No se pudo abrir la app", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private List<ResolveInfo> apps() {
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> l = new ArrayList<>();
+        for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0))
+            if (!r.activityInfo.packageName.equals(getPackageName())) l.add(r);
+        Collections.sort(l, new ResolveInfo.DisplayNameComparator(pm));
+        return l;
+    }
+
+    private static ComponentName componente(ResolveInfo r) { return new ComponentName(r.activityInfo.packageName, r.activityInfo.name); }
+
+    private void mostrar(AlertDialog.Builder b) {
+        AlertDialog d = b.create();
+        d.setOnDismissListener(x -> pantallaCompleta());
+        d.show();
+    }
+
+    private void verTodas() {
+        List<ResolveInfo> l = apps();
+        mostrar(new AlertDialog.Builder(this).setTitle("Todas las apps").setAdapter(new ListaApps(this, l, false), (d, w) -> abrir(componente(l.get(w)))));
+    }
+
+    private void elegirApp(int i) {
+        List<ResolveInfo> l = apps();
+        mostrar(new AlertDialog.Builder(this).setTitle("Elegí la app para este botón").setAdapter(new ListaApps(this, l, true), (d, w) -> {
+            datos.edit().putString("boton" + i, w == 0 ? "todas" : componente(l.get(w - 1)).flattenToString()).apply();
+            cargarBotones();
+        }));
+    }
+
+    // ---- ajustes ----
+    private void ajustes() {
+        String[] o = {"Color del auto", "Color de la pantalla", "Cambiar un botón", guia.simula ? "Terminar la simulación" : "Simular un paseo", "Acerca del mapa"};
+        mostrar(new AlertDialog.Builder(this).setTitle("Ajustes").setItems(o, (d, w) -> {
+            if (w == 0) color("auto", "Color del auto", AUTOS);
+            else if (w == 1) color("tono", "Color de la pantalla", TONOS);
+            else if (w == 2) mostrar(new AlertDialog.Builder(this).setTitle("¿Qué botón?").setItems(new String[]{"Izquierda, arriba", "Izquierda, medio", "Izquierda, abajo", "Derecha, arriba", "Derecha, medio", "Derecha, abajo"}, (x, i) -> elegirApp(i)));
+            else if (w == 3) simular();
+            else mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet.").setPositiveButton("Listo", null));
+        }));
+    }
+
+    private void color(String clave, String titulo, String[] nombres) {
+        mostrar(new AlertDialog.Builder(this).setTitle(titulo).setSingleChoiceItems(nombres, datos.getInt(clave, 0), (d, w) -> {
+            datos.edit().putInt(clave, w).apply();
+            motor.auto = AUTO[datos.getInt("auto", 0)];
+            motor.acento = TONO[datos.getInt("tono", 0)];
+            pantalla.rehacerFondo();
+        }).setPositiveButton("Listo", null));
+    }
+
+    private void simular() {
+        if (guia.simula) guia.terminarSimulacion();
+        else {
+            guardarLugar();
+            if (!guia.empezarSimulacion()) Toast.makeText(this, "No hay calles cerca para simular", Toast.LENGTH_LONG).show();
+        }
+        actualizarEstado();
+    }
+}

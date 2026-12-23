@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ar.launcherauto'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'ar.launcherauto'
+        minSdk 26
+        targetSdk 33
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
+        versionName "0.1.${versionCode}"
+    }
+    // Clave de pruebas fija: permite instalar cada versión nueva encima de la anterior.
+    signingConfigs {
+        debug {
+            storeFile file('pruebas.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    // El mapa se lee directo del instalador, sin copiarlo: tiene que ir sin comprimir.
+    androidResources {
+        noCompress 'bin'
+    }
+    lint {
+        checkReleaseBuilds false
+    }
+}

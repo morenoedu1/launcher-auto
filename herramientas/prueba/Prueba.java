@@ -1,0 +1,76 @@
+import ar.launcherauto.motor.*;
+import java.awt.*;
+import java.awt.geom.*;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Dibuja el launcher en una PC, sin Android, para revisar cómo queda. */
+public class Prueba implements Lienzo {
+    final Graphics2D g;
+    final Deque<Object[]> pila = new ArrayDeque<>();
+    Path2D p;
+
+    Prueba(Graphics2D g) {
+        this.g = g;
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    }
+
+    public void empezar() { p = new Path2D.Float(Path2D.WIND_NON_ZERO); }
+    public void mover(float x, float y) { p.moveTo(x, y); }
+    public void linea(float x, float y) { p.lineTo(x, y); }
+    public void curva(float a, float b, float x, float y) { p.quadTo(a, b, x, y); }
+    public void cerrar() { p.closePath(); }
+    public void pintar(int c) { g.setColor(new Color(c, true)); g.fill(p); }
+    public void pintar(int a, int b, float y0, float y1) { g.setPaint(new GradientPaint(0, y0, new Color(a, true), 0, y1, new Color(b, true))); g.fill(p); }
+    public void ovalo(float x, float y, float a, float b, int c) { g.setColor(new Color(c, true)); g.fill(new Ellipse2D.Float(x - a, y - b, 2 * a, 2 * b)); }
+    public void caja(float x, float y, float w, float h, float r, int c) { g.setColor(new Color(c, true)); g.fill(new RoundRectangle2D.Float(x, y, w, h, 2 * r, 2 * r)); }
+    public void arco(float x, float y, float r, float w, float d, float b, int c) {
+        g.setColor(new Color(c, true));
+        g.setStroke(new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Arc2D.Float(x - r, y - r, 2 * r, 2 * r, -d, -b, Arc2D.OPEN));
+    }
+    Font f(float t, boolean n) { return new Font("SansSerif", n ? Font.BOLD : Font.PLAIN, 10).deriveFont(t * .93f); }
+    public void texto(String s, float x, float y, float t, boolean n, int al, int c) {
+        g.setColor(new Color(c, true));
+        g.setFont(f(t, n));
+        g.drawString(s, x - ancho(s, t, n) * al / 2, y + t * .34f);
+    }
+    public float ancho(String s, float t, boolean n) { return (float) g.getFontMetrics(f(t, n)).getStringBounds(s, g).getWidth(); }
+    public void icono(int i, float x, float y, float l) { caja(x - l / 2, y - l / 2, l, l, l * .24f, new int[]{0xFFF5A623, 0xFFE8473B, 0xFF4FD183, 0xFF5AA9FF, 0xFFC3CCD4, 0xFFA98BFF}[i]); }
+    public void recortarCirculo(float x, float y, float r) { pila.push(new Object[]{g.getClip(), g.getTransform()}); g.clip(new Ellipse2D.Float(x - r, y - r, 2 * r, 2 * r)); }
+    public void guardar(float x, float y, float e) { pila.push(new Object[]{g.getClip(), g.getTransform()}); g.translate(x, y); g.scale(e, e); }
+    public void volver() { Object[] o = pila.pop(); g.setTransform((AffineTransform) o[1]); g.setClip((Shape) o[0]); }
+
+    public static void main(String[] a) throws Exception {
+        RandomAccessFile r = new RandomAccessFile(a[0], "r");
+        Mapa m = new Mapa((pos, b) -> { r.seek(pos); r.readFully(b); }, null);
+        String dir = a[1];
+        for (int c = 2; c + 2 < a.length; c += 3) {
+            Guia u = new Guia(m);
+            u.ubicar(Double.parseDouble(a[c]), Double.parseDouble(a[c + 1]));
+            if (!u.empezarSimulacion()) throw new Exception("no hay calles en " + a[c] + "," + a[c + 1]);
+            Motor o = new Motor(m, u);
+            o.nombres = new String[]{"Radio", "YouTube", "Spotify", "Maps", "Aplicaciones del sistema", null};
+            o.hora = "14:40"; o.estado = "Simulación"; o.colorEstado = 0xFF8BE0AB; o.internet = c % 2 == 0;
+            BufferedImage im = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB);
+            StringBuilder rec = new StringBuilder();
+            String ult = "";
+            int cuadros = 30 * Integer.parseInt(a[c + 2]), foto = 0;
+            long t0 = System.nanoTime();
+            for (int i = 1; i <= cuadros; i++) {
+                u.avanzar(1 / 30.);
+                Graphics2D g = im.createGraphics();
+                Prueba l = new Prueba(g);
+                if (i == 1) o.fondo(l, 0, 0, 1280, 720);
+                if (i % 3 == 0 || i == cuadros) { if (i % 90 == 0 || i == cuadros) o.fondo(l, 0, 0, 1280, 720); o.cuadro(l, i % 3 == 0 ? .1 : .033); }
+                g.dispose();
+                if (u.nombre != null && !u.nombre.equals(ult)) { ult = u.nombre; rec.append(" > ").append(ult); }
+                if (i % (cuadros / 3) == 0) ImageIO.write(im, "png", new File(dir, "vista-" + (c / 3) + "-" + foto++ + ".png"));
+            }
+            System.out.printf("Recorrido%s%n%.1f ms por cuadro%n", rec, (System.nanoTime() - t0) / 1e6 / (cuadros / 3));
+        }
+    }
+}
