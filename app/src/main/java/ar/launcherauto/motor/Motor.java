@@ -315,11 +315,11 @@ public final class Motor {
             for (Calle c : cs) {
                 if (c.nombre == null || c.nombre.equals(guia.nombre) || guia.vel < 62 && deCostado(c.nombre) || vistos.contains(c.nombre) || alto > 90 && c.clase > 3) continue;
                 for (int i = 0; i < c.x.length; i++)
-                    for (int m = 0; m < 4 && (m == 0 || i + 1 < c.x.length); m++) {
-                        int x = m == 0 ? c.x[i] : c.x[i] + (c.x[i + 1] - c.x[i]) / 4 * m, y = m == 0 ? c.y[i] : c.y[i] + (c.y[i + 1] - c.y[i]) / 4 * m;
+                    for (int m = 0; m < 10 && (m == 0 || i + 1 < c.x.length); m++) {
+                        int x = m == 0 ? c.x[i] : c.x[i] + (int) ((c.x[i + 1] - c.x[i]) * m / 10L), y = m == 0 ? c.y[i] : c.y[i] + (int) ((c.y[i + 1] - c.y[i]) * m / 10L);
                         float[] q = lugar(g, c.nombre, x, y);
                         if (q == null || choca(usados, q)) continue;
-                        double s = Math.abs(Math.abs(q[0] - CX) - 190) + (548 - q[1]) * .5 + c.clase * 12;
+                        double s = Math.abs(Math.abs(q[0] - CX) - 190) + (548 - q[1]) * .5 + c.clase * 12 + (Math.abs(q[0] - CX) < 100 ? 200 : 0);
                         double[] v = mejor.get(c.nombre);
                         if (v == null || s < v[0]) mejor.put(c.nombre, new double[]{s, x, y});
                     }
