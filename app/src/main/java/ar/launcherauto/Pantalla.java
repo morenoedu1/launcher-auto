@@ -25,6 +25,7 @@ final class Pantalla extends View implements Choreographer.FrameCallback {
     private boolean fondoViejo = true, viva;
     private float escala = 1, dx, dy;
     private long ultimo;
+    double porSegundo;
 
     Pantalla(Context c, Motor m, Guia g, final Toque toque) {
         super(c);
@@ -81,6 +82,7 @@ final class Pantalla extends View implements Choreographer.FrameCallback {
         long t = System.nanoTime();
         double dt = ultimo == 0 ? .03 : Math.min(.25, (t - ultimo) / 1e9);
         ultimo = t;
+        porSegundo += (1 / Math.max(.005, dt) - porSegundo) * .05;
         guia.avanzar(dt);
         c.drawBitmap(fondo, 0, 0, null);
         c.save();

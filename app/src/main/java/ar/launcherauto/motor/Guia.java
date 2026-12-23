@@ -13,7 +13,7 @@ public final class Guia {
     public String nombre, proxima, izquierda, derecha;
     public double distProxima;
     public boolean hayPosicion;
-    private double gx, gy, gRumbo, gVel, edad = 99, reloj;
+    private double gx, gy, gRumbo, gVel, edad = 99, reloj, reloj2;
     private boolean rumboFirme;
 
     // simulación
@@ -32,9 +32,21 @@ public final class Guia {
         hayPosicion = true;
     }
 
-    /** Lectura del GPS. Rumbo en grados o negativo si no hay. */
-    public void gps(double lat, double lon, double kmh, double grados) {
+    private double refX, refY, refT = -1, propio = -1;
+
+    /** Lectura del GPS, con la hora en segundos. Velocidad o rumbo en negativo si el equipo no los da. */
+    public void gps(double lat, double lon, double kmh, double grados, double t) {
         double nx = (lon + 180) * Mapa.UNI, ny = (lat + 90) * Mapa.UNI;
+        // rumbo y velocidad propios, por lo que nos movimos
+        double mx = (nx - refX) * kx(), my = (ny - refY) * KY, m = Math.hypot(mx, my);
+        if (refT < 0 || t - refT > 8 || m > 400) { refX = nx; refY = ny; refT = t; propio = -1; }
+        else if (m > 9 && t > refT) {
+            propio = (Math.toDegrees(Math.atan2(mx, my)) + 360) % 360;
+            if (kmh < 0) kmh = m / (t - refT) * 3.6;
+            refX = nx; refY = ny; refT = t;
+        }
+        if (kmh < 0) kmh = t - refT > 5 ? 0 : gVel;
+        if (grados <= 0) grados = propio; // hay equipos que informan cero cuando no lo saben
         gVel = kmh < 2 ? 0 : kmh;
         if (grados >= 0 && kmh > 4) {
             gRumbo = Math.toRadians(grados);
@@ -52,6 +64,7 @@ public final class Guia {
         if (!hayPosicion) return;
         if (simula) simular(dt);
         edad += dt;
+        reloj2 += dt;
         if (edad > 4 && !simula) gVel = Math.max(0, gVel - 10 * dt); // sin señal: no seguir de largo
         vel += (gVel - vel) * Math.min(1, dt * 2.5);
         if (gVel == 0 && vel < .7) vel = 0;
@@ -95,12 +108,15 @@ public final class Guia {
                 if (d > 25) continue;
                 double g = Math.atan2(dx, dy), e = Math.abs(dif(g, r));
                 if (e > Math.PI / 2) { g += Math.PI; e = Math.PI - e; }
+                if (conRumbo && e > 1) continue; // calle que cruzamos, no la nuestra
                 double p = d + (conRumbo ? e * 22 : 0) + (t.clase >= 6 ? 8 : 0);
                 if (nombre != null && nombre.equals(t.nombre)) p -= 5;
-                if (p < mejor) { mejor = p; c = t; fx = qx + ex / k; fy = qy + ey / KY; fr = conRumbo && e > .9 ? r : g; }
+                if (p < mejor) { mejor = p; c = t; fx = qx + ex / k; fy = qy + ey / KY; fr = g; }
             }
         actual = c;
-        if (c == null) { nombre = null; return null; }
+        // al doblar hay un instante sin calle: el nombre se sostiene un momento
+        if (c == null) { if (reloj2 > 2.5) nombre = null; return null; }
+        reloj2 = 0;
         nombre = c.nombre;
         return new double[]{fx, fy, fr};
     }

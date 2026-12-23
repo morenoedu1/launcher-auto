@@ -152,7 +152,7 @@ public final class Principal extends Activity implements LocationListener {
     @Override public void onLocationChanged(Location l) {
         ultimaLectura = SystemClock.elapsedRealtime();
         if (guia.simula || l.hasAccuracy() && l.getAccuracy() > 60) return;
-        guia.gps(l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() * 3.6 : 0, l.hasBearing() ? l.getBearing() : -1);
+        guia.gps(l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() * 3.6 : -1, l.hasBearing() ? l.getBearing() : -1, l.getElapsedRealtimeNanos() / 1e9);
     }
 
     @Override public void onStatusChanged(String p, int s, Bundle b) { }
@@ -259,7 +259,7 @@ public final class Principal extends Activity implements LocationListener {
             else if (w == 1) color("tono", "Color de la pantalla", TONOS);
             else if (w == 2) mostrar(new AlertDialog.Builder(this).setTitle("¿Qué botón?").setItems(new String[]{"Izquierda, arriba", "Izquierda, medio", "Izquierda, abajo", "Derecha, arriba", "Derecha, medio", "Derecha, abajo"}, (x, i) -> elegirApp(i)));
             else if (w == 3) simular();
-            else mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet.").setPositiveButton("Listo", null));
+            else mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
         }));
     }
 

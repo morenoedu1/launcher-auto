@@ -10,9 +10,10 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n ar.launcherauto/.Principal
 sleep 8
-# un viaje de verdad por GPS: hacia el norte, cerca de 40 km/h
-for i in $(seq 0 14); do
-  adb emu geo fix -61.9688 "$(python3 -c "print(-33.7456 + $i * 0.0001)")" 90 8 22 > /dev/null
+# un viaje por GPS, cerca de 40 km/h
+# por la calle que corre de sudoeste a nordeste; el emulador no informa el rumbo
+for i in $(seq 0 16); do
+  adb emu geo fix $(python3 -c "print(-61.9688 + $i * 0.0001 * 1.14, -33.7456 + $i * 0.0001 * 0.33)") 90 8 11 > /dev/null
   sleep 1
 done
 adb exec-out screencap -p > $V/android-gps.png
