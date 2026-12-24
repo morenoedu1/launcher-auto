@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "radares": [
+  {
+   "id": "89872ff8-35d1-45fe-bc89-b8da5e427941",
+   "lat": -33.745599999999996,
+   "lon": -61.968799999999995,
+   "tipo": "radar",
+   "sentido": "ambos",
+   "limite": 110,
+   "creado": 1798089173097
+  },
+  {
+   "id": "d23aceca-d314-426e-b48a-cfc80c3b9bf5",
+   "lat": -33.745599999999996,
+   "lon": -61.968799999999995,
+   "tipo": "camara",
+   "sentido": "ambos",
+   "creado": 1798089220745
+  }
+ ]
+}
