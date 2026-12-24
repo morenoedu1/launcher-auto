@@ -106,10 +106,9 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           pip install --break-system-packages pillow
+          sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk; rm -rf ~/.cache/whisper ~/.cache/pip; df -h /
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Abrir la app en un Android 10 virtual
-        id: android
-        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 29
@@ -119,20 +118,7 @@ jobs:
           ram-size: 2048M
           disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
-          emulator-boot-timeout: 240
-          script: touch /tmp/arranco && bash herramientas/prueba/en_android.sh
-      - name: Segundo intento, si el teléfono virtual no arrancó
-        if: steps.android.outcome == 'failure'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 29
-          arch: x86_64
-          target: default
-          cores: 2
-          ram-size: 2048M
-          disk-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
-          script: test ! -e /tmp/arranco && bash herramientas/prueba/en_android.sh
+          script: bash herramientas/prueba/en_android.sh
       - name: Guardar las imágenes de prueba
         if: always()
         run: |
