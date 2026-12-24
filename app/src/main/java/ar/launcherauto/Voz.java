@@ -7,6 +7,7 @@ import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
@@ -86,8 +87,48 @@ final class Voz {
         }
     }
 
+    private int cada;
+    private long hasta, ocupado;
+    private boolean sonando;
+    private ToneGenerator pip;
+    private final Runnable otro = this::repetir;
+
+    /** Pitido repetido cada tantos milisegundos; 0 lo corta. Si dejan de llamarla, se calla sola. */
+    void alarma(int ms) {
+        cada = ms;
+        hasta = SystemClock.elapsedRealtime() + 2600;
+        if (ms > 0 && !sonando) {
+            sonando = true;
+            h.post(otro);
+        }
+    }
+
+    private void repetir() {
+        long t = SystemClock.elapsedRealtime();
+        if (cerrada || cada == 0 || t > hasta) {
+            sonando = false;
+            if (pip != null) pip.release();
+            pip = null;
+            if (!cerrada && t > ocupado) audio.abandonAudioFocusRequest(foco);
+            return;
+        }
+        if (t > ocupado && !(lista && !sinVoz && tts.isSpeaking())) {
+            try {
+                if (pip == null) {
+                    pip = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
+                    audio.requestAudioFocus(foco);
+                }
+                pip.startTone(ToneGenerator.TONE_DTMF_D, 95);
+            } catch (RuntimeException e) {
+                Log.w("Radares", "No se pudo pitar", e);
+            }
+        }
+        h.postDelayed(otro, cada);
+    }
+
     private void pitar(int n) {
         if (cerrada) return;
+        ocupado = SystemClock.elapsedRealtime() + 700 + n * 430L;
         audio.requestAudioFocus(foco);
         ToneGenerator t;
         try {
@@ -99,13 +140,15 @@ final class Voz {
         for (int i = 0; i < n; i++) h.postDelayed(() -> t.startTone(ToneGenerator.TONE_DTMF_9, 260), 150 + i * 430L);
         h.postDelayed(() -> {
             t.release();
-            audio.abandonAudioFocusRequest(foco);
+            if (!sonando) audio.abandonAudioFocusRequest(foco);
         }, 500 + n * 430L);
     }
 
     void cerrar() {
         cerrada = true;
         h.removeCallbacks(tarde);
+        h.removeCallbacks(otro);
+        if (pip != null) pip.release();
         tts.stop();
         tts.shutdown();
         audio.abandonAudioFocusRequest(foco);

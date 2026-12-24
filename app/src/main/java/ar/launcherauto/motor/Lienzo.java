@@ -23,6 +23,9 @@ public interface Lienzo {
     /** Texto centrado en un punto, girado, con borde para que se lea sobre el mapa. */
     void textoGirado(String s, float x, float y, float grados, float tam, int color, int borde);
     float ancho(String s, float tam, boolean negrita);
+    /** Igual que texto, con la letra técnica de la hora y los números. */
+    void tecno(String s, float x, float y, float tam, int alin, int color);
+    float anchoTecno(String s, float tam);
     /** Ícono del botón i, centrado. */
     void icono(int i, float cx, float cy, float lado);
     /** Tapa del disco cubriendo el rectángulo. Falso si no hay. */

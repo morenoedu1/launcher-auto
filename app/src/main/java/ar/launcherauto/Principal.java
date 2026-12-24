@@ -10,7 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.content.res.AssetFileDescriptor;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
@@ -24,6 +24,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -32,10 +33,6 @@ import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.EOFException;
-import java.io.FileInputStream;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -73,7 +70,10 @@ public final class Principal extends Activity implements LocationListener {
     private Motor motor;
     private Pantalla pantalla;
     private Musica musica;
-    private AssetFileDescriptor archivo;
+    private ArchivoMapa archivo;
+    private Actualizador actualizador;
+    private Actualizador.Version nueva;
+    private Temperatura temperatura;
     private long ultimaLectura;
     private boolean pidiendo;
     private final Handler reloj = new Handler(Looper.getMainLooper());
@@ -94,16 +94,21 @@ public final class Principal extends Activity implements LocationListener {
         }
         datos = getSharedPreferences("launcher", MODE_PRIVATE);
         gps = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        actualizador = new Actualizador(this);
+        archivo = new ArchivoMapa(this);
+        if (Pintor.tecno == null) {
+            try {
+                Pintor.tecno = Typeface.createFromAsset(getAssets(), "tecno.ttf");
+            } catch (RuntimeException e) {
+                Log.w("Letra", e);
+            }
+        }
         try {
-            archivo = getAssets().openFd("calles.bin");
-            final long base = archivo.getStartOffset();
-            final FileChannel canal = new FileInputStream(archivo.getFileDescriptor()).getChannel();
-            mapa = new Mapa((pos, bytes) -> {
-                ByteBuffer d = ByteBuffer.wrap(bytes);
-                while (d.hasRemaining()) if (canal.read(d, base + pos + d.position()) < 0) throw new EOFException();
-            }, Executors.newSingleThreadExecutor());
+            mapa = new Mapa(archivo.abrir(), Executors.newSingleThreadExecutor());
         } catch (Exception e) {
-            new AlertDialog.Builder(this).setTitle("No se pudo abrir el mapa").setMessage(String.valueOf(e)).setPositiveButton("Cerrar", (d, w) -> finish()).show();
+            Log.w("Mapa", e);
+            new AlertDialog.Builder(this).setTitle("Falta el mapa").setMessage("Hay que bajar la versión completa una vez. Pesa unos 124 MB.").setCancelable(false)
+                    .setNegativeButton("Cerrar", (d, w) -> finish()).setPositiveButton("Bajar", (d, w) -> buscarNueva(true, true)).show();
             return;
         }
         guia = new Guia(mapa);
@@ -112,9 +117,16 @@ public final class Principal extends Activity implements LocationListener {
         motor = new Motor(mapa, guia);
         pantalla = new Pantalla(this, motor, guia, this::tocado);
         musica = new Musica(this);
+        temperatura = new Temperatura(this, datos);
         aplicarAjustes();
         setContentView(pantalla);
         cargarBotones();
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        actualizador.terminar();
+        if (temperatura != null) temperatura.terminar();
     }
 
     @Override protected void onResume() {
@@ -127,6 +139,8 @@ public final class Principal extends Activity implements LocationListener {
         musica.escuchar(true);
         if (Radares.prendido(this) && permiso()) Radares.prender(this);
         escucharGps();
+        // una mirada por día, sin molestar
+        if (System.currentTimeMillis() - datos.getLong("buscada", 0) > 20 * 3600000L) reloj.postDelayed(() -> { if (motor.internet) buscarNueva(false, false); }, 8000);
     }
 
     @Override protected void onPause() {
@@ -192,7 +206,12 @@ public final class Principal extends Activity implements LocationListener {
             motor.deNoche = noche;
             pantalla.rehacerFondo();
         }
-        motor.fecha = new SimpleDateFormat("EEE d MMM", new Locale("es", "AR")).format(new Date()).replace(".", "").replace(",", "");
+Locale ar = new Locale("es", "AR");
+        String d = new SimpleDateFormat("EEEE", ar).format(new Date());
+        motor.dia = d.substring(0, 1).toUpperCase(ar) + d.substring(1);
+        motor.fecha = new SimpleDateFormat("d 'de' MMM", ar).format(new Date()).replace(".", "");
+        motor.temperatura = temperatura.actual();
+        motor.radarCerca = Radares.elQueViene();
         motor.hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
         boolean hay = ultimaLectura > 0 && SystemClock.elapsedRealtime() - ultimaLectura < 5000;
         motor.estado = guia.simula ? "Simulación" : !permiso() ? "Falta permiso de GPS" : !gps.isProviderEnabled(LocationManager.GPS_PROVIDER) ? "GPS apagado" : hay ? "GPS listo" : "Buscando GPS…";
@@ -310,7 +329,8 @@ public final class Principal extends Activity implements LocationListener {
     // ---- ajustes ----
     private void ajustes() {
         String[] o = {"Color del auto", "Detalles y separadores", "Costuras", "Cuero", "Aluminio", "Mapa de día y de noche", "Distancia del mapa",
-                "Edificios en relieve: " + (motor.relieve ? "sí" : "no"), "Cambiar un botón", "Íconos de contorno: " + (datos.getBoolean("contorno", true) ? "sí" : "no"), "Elegir el ícono de un botón", "Conectar la música", guia.simula ? "Terminar la simulación" : "Simular un paseo", "Acerca del mapa"};
+                "Edificios en relieve: " + (motor.relieve ? "sí" : "no"), "Cambiar un botón", "Íconos de contorno: " + (datos.getBoolean("contorno", true) ? "sí" : "no"), "Elegir el ícono de un botón", "Conectar la música", guia.simula ? "Terminar la simulación" : "Simular un paseo",
+                nueva != null ? "Actualizar a la versión " + nueva.nombre : "Buscar actualización (tenés la " + Actualizador.actual(this) + ")", "Temperatura de afuera", "Acerca del mapa"};
         mostrar(new AlertDialog.Builder(this).setTitle("Ajustes").setItems(o, (d, w) -> {
             switch (w) {
                 case 0: elegir("auto", "Color del auto", AUTOS, AUTO, 0); break;
@@ -332,6 +352,11 @@ public final class Principal extends Activity implements LocationListener {
                 case 10: queBoton(this::elegirIcono); break;
                 case 11: pedirMusica(); break;
                 case 12: simular(); break;
+                case 13: buscarNueva(true, false); break;
+                case 14:
+                    mostrar(new AlertDialog.Builder(this).setTitle("Temperatura de afuera").setMessage((temperatura.actual() == null ? "El launcher todavía no la recibió. Suele llegar cuando cambia, con el auto en marcha. Si no aparece, mandale a Claude una foto de esto:\n\n"
+                            : "Afuera hay " + temperatura.actual() + " grados.\n\n") + temperatura.detalle()).setPositiveButton("Listo", null));
+                    break;
                 default:
                     mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles, edificios y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
             }
@@ -430,6 +455,23 @@ public final class Principal extends Activity implements LocationListener {
                         Toast.makeText(this, "Este equipo no muestra esa pantalla", Toast.LENGTH_LONG).show();
                     }
                 }));
+    }
+
+    /** A la vista, cuenta lo que encontró; si no, sólo deja el punto rojo en Ajustes. Completa: con el mapa incluido. */
+    private void buscarNueva(boolean aLaVista, boolean completa) {
+        if (aLaVista) Toast.makeText(this, "Buscando una versión nueva…", Toast.LENGTH_SHORT).show();
+        actualizador.buscar(completa ? null : archivo.version(), (v, error) -> {
+            if (error == null) datos.edit().putLong("buscada", System.currentTimeMillis()).apply();
+            nueva = v;
+            if (motor != null) motor.hayNueva = v != null;
+            if (!aLaVista) return;
+            AlertDialog.Builder b = new AlertDialog.Builder(this);
+            if (error != null) b.setTitle("No se pudo buscar").setMessage(error).setPositiveButton("Listo", null);
+            else if (v == null) b.setTitle("Estás al día").setMessage("Tenés la última versión, la " + Actualizador.actual(this) + ".").setPositiveButton("Listo", null);
+            else b.setTitle("Versión " + v.nombre).setMessage("Hay una versión nueva. Pesa " + Actualizador.peso(v.largo) + ". Tus ajustes y botones se mantienen.")
+                    .setNegativeButton("Ahora no", null).setPositiveButton("Actualizar", (d, w) -> actualizador.instalar(v));
+            mostrar(b);
+        });
     }
 
     private void simular() {

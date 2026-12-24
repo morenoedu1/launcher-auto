@@ -44,7 +44,12 @@ public final class Radares extends Service implements LocationListener {
     private LocationManager gps;
     private Voz voz;
     private long movido;
-    private boolean lento;
+    private boolean lento, alarma;
+    private static double[] adelante;
+    private static long cuando;
+
+    /** El radar que viene, como lo da el avisador, o null. */
+    static double[] elQueViene() { return SystemClock.elapsedRealtime() - cuando < 4000 ? adelante : null; }
 
     static boolean prendido(Context c) { return c.getSharedPreferences("launcher", MODE_PRIVATE).getBoolean("radares", false); }
 
@@ -94,7 +99,7 @@ public final class Radares extends Service implements LocationListener {
             JSONArray a = new JSONArray(new String(b.toByteArray(), StandardCharsets.UTF_8));
             for (int i = 0; i < a.length(); i++) {
                 JSONArray x = a.getJSONArray(i);
-                l.add(new Zona(x.getDouble(0), x.getDouble(1), Double.NaN, x.getInt(3), "camara".equals(x.getString(2))));
+                l.add(new Zona("osm" + i, x.getDouble(0), x.getDouble(1), Double.NaN, x.getInt(3), "camara".equals(x.getString(2))));
             }
         } catch (IOException | JSONException e) {
             throw new IllegalStateException("radares.json viene mal en el instalador", e);
@@ -121,19 +126,29 @@ public final class Radares extends Service implements LocationListener {
         // hay equipos que informan rumbo cero cuando no lo saben
         double rumbo = l.hasBearing() && l.getBearing() != 0 ? l.getBearing() : Double.NaN;
         String t = avisador.mover(new Punto(l.getLatitude(), l.getLongitude(), l.getSpeed(), rumbo, l.getElapsedRealtimeNanos() / 1000000));
-        if (t == null) return;
-        Log.i("Radares", "aviso: " + t);
-        voz.decir(t, pitidos(t));
+        if (t != null) {
+            Log.i("Radares", "aviso: " + t);
+            voz.decir(t, pitidos(t));
+        }
+        double[] o = avisador.objetivo();
+        // pasado de velocidad: pip pip pip sin parar, cada vez más seguido, hasta aflojar o dejarlo atrás
+        boolean pasado = o != null && o[3] > 0;
+        if (pasado != alarma) Log.i("Radares", pasado ? "alarma: pasado de velocidad" : "alarma: fin");
+        alarma = pasado;
+        voz.alarma(pasado ? (int) Math.max(170, Math.min(340, 160 + o[0] * .36)) : 0);
+        adelante = o;
+        cuando = ahora;
     }
 
-    /** Uno lejos, dos a mitad de camino y tres encima del radar. */
+    /** Uno a 500 metros, dos a 300 y tres a 50. */
     private static int pitidos(String t) {
         Matcher m = Pattern.compile("a (\\d+) metros").matcher(t);
         int d = m.find() ? Integer.parseInt(m.group(1)) : 0;
-        return d > 250 ? 1 : d > 100 ? 2 : 3;
+        return d > 325 ? 1 : d > 100 ? 2 : 3;
     }
 
     @Override public void onDestroy() {
+        adelante = null;
         if (gps != null) gps.removeUpdates(this);
         if (voz != null) voz.cerrar();
         super.onDestroy();

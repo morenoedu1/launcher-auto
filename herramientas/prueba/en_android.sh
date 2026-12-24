@@ -2,12 +2,12 @@
 # Instala la app en el Android virtual, le da una posición y saca fotos. Falla si se cierra.
 set -e
 V=/tmp/vista
-A=app/build/outputs/apk
-if $(ls -d $ANDROID_HOME/build-tools/*/ | tail -1)aapt dump xmltree $A/telefono/release/app-telefono-release.apk AndroidManifest.xml | grep -iE "NOTIFICATION_LISTENER|NotificationListener"; then
+A=salida
+if $(ls -d $ANDROID_HOME/build-tools/*/ | tail -1)aapt dump xmltree $A/launcher-telefono.apk AndroidManifest.xml | grep -iE "NOTIFICATION_LISTENER|NotificationListener"; then
   echo "La versión del teléfono no tiene que pedir leer las notificaciones"; exit 1
 fi
 adb logcat -c
-adb install -r $A/telefono/release/app-telefono-release.apk
+adb install -r $A/launcher-telefono.apk
 adb shell pm grant ar.launcherauto android.permission.ACCESS_FINE_LOCATION
 adb shell am start -W -n ar.launcherauto/.Principal
 sleep 5
@@ -17,7 +17,7 @@ sleep 3
 adb exec-out screencap -p > $V/android-telefono.png
 adb shell pidof ar.launcherauto
 adb logcat -d | grep "Process: ar.launcherauto" && exit 1
-adb install -r $A/estereo/release/app-estereo-release.apk
+adb install -r $A/launcher-estereo.apk
 adb shell pm grant ar.launcherauto android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant ar.launcherauto android.permission.ACCESS_COARSE_LOCATION
 adb shell settings put secure location_mode 3
@@ -60,15 +60,24 @@ adb shell input keyevent 4; sleep 1
 # radares: prender, pasar a otra app y acercarse a uno por el sur, a 80 km/h
 adb shell am start -W -n ar.launcherauto/.Principal; sleep 3
 adb shell input tap $(sed -n 4p /tmp/toques); sleep 6
+adb shell am broadcast -a com.nwd.android.ACTION_STATUSBAR_STRING --es extra_string 31℃; sleep 2
 adb exec-out screencap -p > $V/android-radares.png
 adb shell input keyevent 3; sleep 2
-for i in $(seq 0 34); do
+for i in $(seq 0 40); do
   adb emu geo fix -61.977694 "$(python3 -c "print(-33.712083 + (-700 + $i * 22) / 111195)")" 90 8 43 > /dev/null
   sleep 1
 done
 adb logcat -d -s Radares > $V/radares.txt; cat $V/radares.txt
 [ $(grep -c "aviso: " $V/radares.txt) -ge 3 ]
+grep -q "alarma: pasado" $V/radares.txt; grep -q "alarma: fin" $V/radares.txt
 adb shell dumpsys activity services ar.launcherauto | grep -m1 "isForeground=true"
+# al volver al frente y pasar a la versión sin mapa, tiene que usar el que ya guardó
+adb install -r $A/launcher-estereo-sin-mapa.apk
+adb shell am start -W -n ar.launcherauto/.Principal; sleep 6
+adb exec-out screencap -p > $V/android-sin-mapa.png
+adb shell uiautomator dump /sdcard/u.xml > /dev/null || true; ! adb shell cat /sdcard/u.xml | grep -q "Falta el mapa"
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2; adb shell input swipe 500 500 500 100 300; sleep 1
+toca 'Buscar act'; sleep 6; adb exec-out screencap -p > $V/android-actualizar.png
 adb logcat -d > /tmp/log.txt
 grep -E "AndroidRuntime|FATAL" /tmp/log.txt | tee $V/errores.txt || true
 adb shell pidof ar.launcherauto

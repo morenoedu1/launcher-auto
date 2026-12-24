@@ -71,6 +71,14 @@ public class Prueba implements Lienzo {
         g.drawString(s, x - ancho(s, t, n) * al / 2, y + t * .34f);
     }
     public float ancho(String s, float t, boolean n) { return (float) g.getFontMetrics(f(t, n)).getStringBounds(s, g).getWidth(); }
+    static Font tecno;
+    public void tecno(String s, float x, float y, float t, int al, int c) {
+        if (tecno == null) { texto(s, x, y, t, true, al, c); return; }
+        g.setColor(new Color(c, true));
+        g.setFont(tecno.deriveFont(t));
+        g.drawString(s, x - anchoTecno(s, t) * al / 2, y + t * .35f);
+    }
+    public float anchoTecno(String s, float t) { return tecno == null ? ancho(s, t, true) : (float) g.getFontMetrics(tecno.deriveFont(t)).getStringBounds(s, g).getWidth(); }
     public void icono(int i, float x, float y, float l) { caja(x - l / 2, y - l / 2, l, l, l * .24f, new int[]{0xFFF5A623, 0xFFE8473B, 0xFF4FD183, 0xFF5AA9FF, 0xFFC3CCD4, 0xFFA98BFF}[i]); }
     public void recortarCirculo(float x, float y, float r) { pila.push(new Object[]{g.getClip(), g.getTransform()}); g.clip(new Ellipse2D.Float(x - r, y - r, 2 * r, 2 * r)); }
     public void guardar(float x, float y, float e) { pila.push(new Object[]{g.getClip(), g.getTransform()}); g.translate(x, y); g.scale(e, e); }
@@ -80,6 +88,8 @@ public class Prueba implements Lienzo {
         RandomAccessFile r = new RandomAccessFile(a[0], "r");
         Mapa m = new Mapa((pos, b) -> { r.seek(pos); r.readFully(b); }, null);
         String dir = a[1];
+        File ft = new File("app/src/main/assets/tecno.ttf");
+        if (ft.exists()) tecno = Font.createFont(Font.TRUETYPE_FONT, ft);
         for (int c = 2; c + 2 < a.length; c += 3) {
             Guia u = new Guia(m);
             u.ubicar(Double.parseDouble(a[c]), Double.parseDouble(a[c + 1]));
@@ -88,7 +98,7 @@ public class Prueba implements Lienzo {
             o.nombres = new String[]{"Radio", "YouTube", "Spotify", "Maps", "Aplicaciones del sistema", null};
             int tema = c / 3 % 3;
             conTapa = tema != 1;
-            o.metal = 0xFFA9AFB6; o.fecha = "jue 24 dic"; o.cancion = tema == 1 ? null : "Canción de ejemplo"; o.artista = tema == 1 ? "Tocá acá para conectarla" : "Artista"; o.sonando = tema == 0; o.avance = tema == 1 ? -1 : .4;
+            o.metal = 0xFFA9AFB6; o.dia = "Jueves"; o.fecha = "24 de dic"; o.temperatura = tema == 1 ? null : tema == 0 ? 31 : 7; o.radarCerca = tema == 0 ? null : tema == 1 ? new double[]{320, 60, 0, 1} : new double[]{480, 0, 1, 0}; o.hayNueva = tema == 1; o.cancion = tema == 1 ? null : "Canción de ejemplo"; o.artista = tema == 1 ? "Tocá acá para conectarla" : "Artista"; o.sonando = tema == 0; o.avance = tema == 1 ? -1 : .4;
             if (tema == 1) { o.cuero = 0xFF4A1620; o.metal = 0xFF565C64; o.detalle = 0xFFFF6257; o.costura = 0xFFE4E5E8; }
             if (tema == 2) { o.deNoche = true; o.cuero = 0xFF24262A; o.detalle = 0xFF4DA3FF; o.costura = 0xFF4DA3FF; }
             o.radares = tema != 1;

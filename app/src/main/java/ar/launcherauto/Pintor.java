@@ -122,6 +122,23 @@ final class Pintor implements Lienzo {
 
     @Override public float ancho(String s, float tam, boolean negrita) { return letra(tam, negrita).measureText(s); }
 
+    /** Se carga una vez del instalador. */
+    static Typeface tecno;
+
+    private Paint letraTecno(float tam) {
+        t.setTypeface(tecno != null ? tecno : gruesa);
+        t.setTextSize(tam);
+        return t;
+    }
+
+    @Override public void tecno(String s, float x, float y, float tam, int alin, int color) {
+        letraTecno(tam).setColor(color);
+        t.setTextAlign(alin == 0 ? Paint.Align.LEFT : alin == 1 ? Paint.Align.CENTER : Paint.Align.RIGHT);
+        c.drawText(s, x, y + tam * .35f, t);
+    }
+
+    @Override public float anchoTecno(String s, float tam) { return letraTecno(tam).measureText(s); }
+
     @Override public void icono(int i, float x, float y, float l) {
         Drawable d = iconos[i];
         if (d == null) return;

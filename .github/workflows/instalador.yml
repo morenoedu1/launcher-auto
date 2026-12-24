@@ -53,7 +53,15 @@ jobs:
         with:
           path: app/src/main/assets/calles.bin
           key: mapa-${{ hashFiles('herramientas/armar_mapa.py') }}
-      - run: ls -l app/src/main/assets
+      - name: Anotar la versión del mapa y traer la letra técnica
+        run: |
+          cd app/src/main/assets
+          echo "$(sha256sum calles.bin | cut -c1-12) $(stat -c %s calles.bin)" | tee mapa.txt
+          curl -fsSL --retry 3 -o /tmp/ox.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/oxanium/Oxanium%5Bwght%5D.ttf'
+          curl -fsSL --retry 3 -o tecno-licencia.txt https://raw.githubusercontent.com/google/fonts/main/ofl/oxanium/OFL.txt
+          pip install --break-system-packages -q fonttools
+          fonttools varLib.instancer /tmp/ox.ttf wght=700 -o tecno.ttf
+          ls -l
       - name: Probar el dibujo con calles reales
         run: |
           mkdir -p /tmp/clases /tmp/vista
@@ -61,7 +69,16 @@ jobs:
           java -Djava.awt.headless=true -cp /tmp/clases Prueba app/src/main/assets/calles.bin /tmp/vista \
             -33.7456 -61.9688 90 -33.7700 -61.9400 60 -34.6037 -58.3816 60 | tee /tmp/vista/recorrido.txt
       - name: Armar el instalador
-        run: gradle --no-daemon assembleRelease
+        run: |
+          mkdir -p salida
+          gradle --no-daemon assembleRelease
+          for d in telefono estereo; do cp app/build/outputs/apk/$d/release/app-$d-release.apk salida/launcher-$d.apk; done
+          # la misma versión sin el mapa, para actualizar sin volver a bajarlo
+          mv app/src/main/assets/calles.bin /tmp/
+          gradle --no-daemon assembleRelease
+          for d in telefono estereo; do cp app/build/outputs/apk/$d/release/app-$d-release.apk salida/launcher-$d-sin-mapa.apk; done
+          mv /tmp/calles.bin app/src/main/assets/
+          ls -l salida
       - name: Permitir el teléfono virtual
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -88,8 +105,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/telefono/release/app-telefono-release.apk launcher-telefono.apk
-          cp app/build/outputs/apk/estereo/release/app-estereo-release.apk launcher-estereo.apk
-          gh release create "v0.4.${{ github.run_number }}" launcher-telefono.apk launcher-estereo.apk --target "${{ github.sha }}" \
-            --title "Launcher del auto 0.4.${{ github.run_number }}" \
-            --notes "Para el teléfono, bajá launcher-telefono.apk. Para la pantalla del auto, launcher-estereo.apk. Calles: © colaboradores de OpenStreetMap, licencia ODbL."
+          gh release create "v0.5.${{ github.run_number }}" salida/*.apk --target "${{ github.sha }}" \
+            --title "Launcher del auto 0.5.${{ github.run_number }}" \
+            --notes "Para el teléfono, bajá launcher-telefono.apk. Para la pantalla del auto, launcher-estereo.apk. Los 'sin mapa' son para el botón de actualizar. Calles: © colaboradores de OpenStreetMap, licencia ODbL. mapa:$(cut -d' ' -f1 app/src/main/assets/mapa.txt)"

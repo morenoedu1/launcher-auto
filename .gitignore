@@ -4,3 +4,6 @@ local.properties
 *.bin
 *.pbf
 __pycache__/
+salida/
+app/src/main/assets/mapa.txt
+app/src/main/assets/tecno*

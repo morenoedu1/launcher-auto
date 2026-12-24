@@ -10,7 +10,7 @@ public final class Iconos {
     public static final int TODAS = 4, RADAR = 27, INICIAL = 100;
     public static final String[] NOMBRES = {"Radio", "Video", "Música", "Mapa", "Todas las apps", "Teléfono", "Cámara", "Configuración", "Navegador", "Mensajes",
             "Reloj", "Calendario", "Archivos", "Correo", "Calculadora", "Fotos", "Contactos", "Auto", "Clima", "Micrófono", "Tienda", "Televisión", "Velocímetro",
-            "Auriculares", "Navegación", "Descargas", "Antena", "Radar"};
+            "Auriculares", "Navegación", "Descargas", "Antena", "Radar", "Herramientas"};
     private static final String[] TRAZOS = {
             "R 5 16 38 26 5 L 12 16 36 6 C 16 29 6.5 L 29 25 37 25 L 29 33 37 33",
             "R 4 9 40 30 9 L 20 17.5 31 24 20 30.5 20 17.5",
@@ -39,11 +39,12 @@ public final class Iconos {
             "L 24 5 41 42 24 33 7 42 24 5",
             "L 24 6 24 30 L 14 21 24 31 34 21 L 7 34 7 42 41 42 41 34",
             "L 24 19 15 44 L 24 19 33 44 L 18.5 35 29.5 35 C 24 15 3.6 A 24 15 10.5 135 90 A 24 15 10.5 -45 90 A 24 15 17.5 140 80 A 24 15 17.5 -40 80",
-            "R 4 11 23 17 4 C 15.5 19.5 4 L 15.5 28 15.5 43 L 8 43 23 43 A 27 19.5 9 -40 80 A 27 19.5 16.5 -40 80"};
+            "R 4 11 23 17 4 C 15.5 19.5 4 L 15.5 28 15.5 43 L 8 43 23 43 A 27 19.5 9 -40 80 A 27 19.5 16.5 -40 80",
+            "A 33 15 10 0 270 L 43 15 35.5 12.5 33 5 L 23.3 17.6 5.5 35.5 L 30.4 24.7 12.5 42.5 A 9 39 5 45 180"};
 
     private static final String[][] REGLAS = {
             {"spotify|music|música|musica|deezer|tidal|soundcloud|player|poweramp|audio", "2"}, {"youtube|netflix|video|vlc|twitch|prime|disney|hbo|peliculas|dvd", "1"},
-            {"waze|navi|gps|osmand|sygic|here", "24"}, {"maps|mapa", "3"}, {"radar", "27"}, {"speed|torque|obd|velocidad", "22"}, {"radio|fm|tunein", "0"},
+            {"waze|navi|gps|osmand|sygic|here", "24"}, {"maps|mapa", "3"}, {"radar", "27"}, {"herramient|tools|toolbox", "28"}, {"speed|torque|obd|velocidad", "22"}, {"radio|fm|tunein", "0"},
             {"whatsapp|telegram|messag|mensaj|sms|messenger|chat|discord", "9"}, {"dialer|phone|teléfono|telefono|btcall|bluetooth|llamada", "5"},
             {"dvr|camera|cámara|camara|avin|reverse|dashcam", "6"}, {"settings|ajustes|config", "7"}, {"chrome|browser|naveg|firefox|opera|edge", "8"},
             {"clock|reloj|alarm", "10"}, {"calendar|calendario", "11"}, {"file|archivo|explorer", "12"}, {"mail|correo|outlook", "13"}, {"calcul", "14"},

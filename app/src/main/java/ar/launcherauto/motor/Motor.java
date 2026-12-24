@@ -32,7 +32,13 @@ public final class Motor {
     public boolean relieve = true;
     public double lejania = 1;
     public String[] nombres = new String[6];
-    public String hora = "", fecha = "", estado = "";
+    public String hora = "", dia = "", fecha = "", estado = "";
+    /** Grados afuera, o null si el auto no los informa. */
+    public Integer temperatura;
+    /** El radar que viene: {metros, máxima o 0, 1 si es cámara, 1 si voy pasado}, o null. */
+    public double[] radarCerca;
+    /** Hay una versión nueva para instalar. */
+    public boolean hayNueva;
     public int colorEstado = 0xFFFFCA7B;
     public boolean internet;
     /** Avisos de radares prendidos. */
@@ -204,15 +210,31 @@ public final class Motor {
         if (guia.vel > .5) g.arco(CX, CY, 304, 6, 135, (float) (270 * Math.min(1, guia.vel / 140)), detalle);
         velocidad(g);
 
-        g.texto(hora, 34, 46, 46, true, 0, 0xFFF6F7F9);
-        int ci = internet ? 0xFF8BE0AB : 0xFFB0AEA8;
-        float x = 34 + g.ancho(hora, 46, true) + 38;
-        for (int i = 0; i < 3; i++) g.arco(x, 57, 7 + i * 8, 3.4f, 225, 90, ci);
-        g.ovalo(x, 56, 3, 3, ci);
-        if (!internet) g.raya(x - 14, 60, x + 14, 32, 3, 0xFFFF7A6E);
-        g.texto(internet ? "Conectado" : "Sin internet", x + 30, 35, 19, true, 0, ci);
-        g.texto(fecha, x + 30, 59, 19, false, 0, 0xFFE4E5E8);
+        g.tecno(hora, 34, 46, 62, 0, 0xFFF6F7F9);
+        float x = 34 + g.anchoTecno(hora, 62) + 20;
+        g.tecno(dia, x, 32, 23, 0, 0xFFF6F7F9);
+        g.tecno(fecha, x, 59, 18, 0, 0xFFD5D8DD);
+        if (temperatura != null) {
+            x += Math.max(g.anchoTecno(dia, 23), g.anchoTecno(fecha, 18)) + 30;
+            // termómetro
+            int t = temperatura <= 8 ? 0xFF7CC4FF : temperatura >= 28 ? 0xFFFF8A5C : 0xFFFFCA7B;
+            g.raya(x, 31, x, 54, 11, 0xFFE4E5E8);
+            g.ovalo(x, 58, 9, 9, 0xFFE4E5E8);
+            g.raya(x, 31, x, 54, 6.5f, 0xFF14171B);
+            g.ovalo(x, 58, 6, 6, t);
+            g.raya(x, (float) (52 - Math.max(0, Math.min(1, (temperatura + 5) / 45.0)) * 18), x, 58, 4, t);
+            g.tecno(temperatura + "°", x + 17, 46, 34, 0, 0xFFF6F7F9);
+        }
         g.texto(estado, 1098, 45, 20, true, 2, colorEstado);
+        int ci = internet ? 0xFF8BE0AB : 0xFFB0AEA8;
+        x = 1098 - g.ancho(estado, 20, true) - 32;
+        for (int i = 0; i < 3; i++) g.arco(x, 54, 6 + i * 7, 3.2f, 225, 90, ci);
+        g.ovalo(x, 53, 2.8f, 2.8f, ci);
+        if (!internet) g.raya(x - 12, 57, x + 12, 32, 3, 0xFFFF7A6E);
+        if (hayNueva) {
+            g.ovalo(BOTON[6][0] + 21, BOTON[6][1] - 21, 9, 9, 0xFF14171B);
+            g.ovalo(BOTON[6][0] + 21, BOTON[6][1] - 21, 7, 7, 0xFFFF6257);
+        }
         radar(g);
         musica(g);
         ubicacion(g);
@@ -224,9 +246,10 @@ public final class Motor {
         g.ovalo(CX, y + 4, 65, 65, 0x66000000);
         g.ovalo(CX, y, 62, 62, mezcla(metal, 0xFFFFFFFF, .45));
         g.ovalo(CX, y + 1, 59.5f, 59.5f, mezcla(metal, 0xFF000000, .35));
-        g.ovalo(CX, y, 57, 57, 0xFF0F1115);
-        g.texto(String.valueOf(Math.round(guia.vel)), CX, y - 8, 56, true, 1, 0xFFFFFFFF);
-        g.texto("km/h", CX, y + 30, 18, true, 1, mezcla(detalle, 0xFFFFFFFF, .35));
+        boolean pasado = radarCerca != null && radarCerca[3] > 0;
+        g.ovalo(CX, y, 57, 57, pasado ? 0xFFB3231F : 0xFF0F1115);
+        g.tecno(String.valueOf(Math.round(guia.vel)), CX, y - 8, 56, 1, 0xFFFFFFFF);
+        g.texto("km/h", CX, y + 30, 18, true, 1, pasado ? 0xFFFFFFFF : mezcla(detalle, 0xFFFFFFFF, .35));
     }
 
     /** El botón de los avisos: encendido se ilumina con el color de los detalles. */
@@ -299,14 +322,57 @@ public final class Motor {
         g.raya(x + s * 18, y - 12, x + s * 18, y + 12, 4, c);
     }
 
+    private static final String[] RUMBOS = {"norte", "noreste", "este", "sudeste", "sur", "sudoeste", "oeste", "noroeste"};
+
     private void ubicacion(Lienzo g) {
-        int tinta = tintaMetal(), suave = mezcla(tinta, metal, .22);
-        g.texto(guia.nombre != null ? "Vas por" : guia.actual != null ? "Calle sin nombre" : guia.hayPosicion ? "Fuera de la calle" : "Esperando al GPS", 1224, 606, 18, false, 2, suave);
-        if (guia.nombre != null) g.texto(corto(g, guia.nombre, 32, 296), 1224, 638, 32, true, 2, tinta);
+        int tinta = tintaMetal(), suave = mezcla(tinta, metal, .18);
+        g.texto(guia.nombre != null ? "Vas por" : guia.actual != null ? "Calle sin nombre" : guia.hayPosicion ? "Fuera de la calle" : "Esperando al GPS", 1224, 602, 17, false, 2, suave);
+        if (guia.nombre != null) g.texto(corto(g, guia.nombre, 30, 290), 1224, 631, 30, true, 2, tinta);
+        if (radarCerca != null) { cartelRadar(g); return; }
         if (guia.proxima != null) {
             String d = " a " + distancia(guia.distProxima);
-            g.texto(corto(g, guia.proxima, 20, 290 - g.ancho(d, 20, true)) + d, 1224, 676, 20, true, 2, tinta);
+            g.texto(corto(g, guia.proxima, 20, 262 - g.ancho(d, 20, true)) + d, 1224, 661, 20, true, 2, tinta);
         }
+        double r = Math.toDegrees(guia.rumbo);
+        g.texto("Hacia el " + RUMBOS[Math.floorMod((int) Math.round(r / 45), 8)], 1224, 686, 17, false, 2, suave);
+        brujula(g, 916, 660);
+    }
+
+    /** Brújula: la aguja de color marca siempre el norte. */
+    private void brujula(Lienzo g, float x, float y) {
+        g.ovalo(x, y + 2, 33, 33, 0x60000000);
+        g.ovalo(x, y, 32, 32, mezcla(metal, 0xFFFFFFFF, .5));
+        g.ovalo(x, y, 29.5f, 29.5f, 0xFF14171B);
+        double n = -guia.rumbo;
+        for (int i = 0; i < 12; i++) {
+            double a = n + i * Math.PI / 6;
+            float s = (float) Math.sin(a), c = (float) -Math.cos(a), d = i % 3 == 0 ? 21 : 24;
+            g.raya(x + s * d, y + c * d, x + s * 26, y + c * 26, i % 3 == 0 ? 2.4f : 1.4f, i == 0 ? detalle : 0xFF9AA1A9);
+        }
+        for (int i = 0; i < 2; i++) {
+            float s = (float) Math.sin(n) * (i == 0 ? 1 : -1), c = (float) -Math.cos(n) * (i == 0 ? 1 : -1);
+            g.empezar();
+            g.mover(x + s * 18, y + c * 18); g.linea(x - c * 5.5f, y + s * 5.5f); g.linea(x + c * 5.5f, y - s * 5.5f); g.cerrar();
+            g.pintar(i == 0 ? detalle : 0xFFC9CED4);
+        }
+        g.ovalo(x, y, 2.6f, 2.6f, 0xFF14171B);
+    }
+
+    private void cartelRadar(Lienzo g) {
+        boolean pasado = radarCerca[3] > 0;
+        int max = (int) radarCerca[1];
+        g.caja(956, 649, 270, 47, 14, pasado ? 0xFFB3231F : 0xFF14171B);
+        g.texto((radarCerca[2] > 0 ? "Cámara a " : "Radar a ") + distancia(radarCerca[0]), 1212, 672, 24, true, 2, 0xFFFFFFFF);
+        if (max == 0) {
+            Iconos.dibujar(g, Iconos.RADAR, "", 984, 672, 32, 0xFFFFFFFF);
+            return;
+        }
+        // cartel de máxima
+        g.ovalo(916, 664, 35, 35, 0x60000000);
+        g.ovalo(916, 661, 35, 35, 0xFFFFFFFF);
+        g.arco(916, 661, 30, 7, 0, 360, 0xFFD3281E);
+        g.tecno(String.valueOf(max), 916, 661, max > 99 ? 24 : 29, 1, 0xFF14171B);
+        Iconos.dibujar(g, Iconos.RADAR, "", 984, 672, 30, 0xFFFFFFFF);
     }
 
     static String distancia(double m) {
