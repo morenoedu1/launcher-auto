@@ -58,4 +58,23 @@ r=json.load(open(sys.argv[1]))["radares"]
 assert [x["tipo"] for x in r]==["radar","camara"], r
 assert r[0]["limite"]==110 and abs(r[0]["lat"]+33.7456)<.001 and abs(r[0]["lon"]+61.9688)<.001, r
 P
+# Viaje de prueba: 25 m/s hacia el norte, con otra app adelante, hasta el radar de Venado (máxima 60).
+kill $G
+adb shell input swipe 540 700 540 2000; sleep 1
+tocar "Avisos por voz"; sleep 2; adb exec-out screencap -p > $S/8-prendido.png
+adb shell input keyevent HOME; sleep 1
+python3 - <<'P'
+import subprocess,time
+t=time.time()
+while (s:=time.time()-t) < 46:
+    subprocess.run(["adb","emu","geo","fix","-61.977694",f"{-33.712083+(25*s-900)/111195:.6f}"],stdout=subprocess.DEVNULL)
+    time.sleep(max(0,1-(time.time()-t-s)))
+P
+adb shell cmd statusbar expand-notifications; sleep 2; adb exec-out screencap -p > $S/9-notificacion.png
+adb shell cmd statusbar collapse; sleep 1
+adb logcat -d -s Radares | tee $S/avisos.txt
+[ "$(grep -c 'aviso: Radar a' $S/avisos.txt)" = 1 ]
+[ "$(grep -c 'aviso: Bajá la velocidad. Máxima 60' $S/avisos.txt)" = 1 ]
+adb shell am start -W -n $APP/.Lista; sleep 2; tocar "Avisos por voz"; sleep 2
+! adb shell dumpsys activity services $APP | grep -q "ServiceRecord.*Avisos"
 ! adb logcat -d | grep -A15 "FATAL EXCEPTION"

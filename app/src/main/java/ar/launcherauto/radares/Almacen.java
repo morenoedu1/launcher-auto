@@ -30,6 +30,11 @@ final class Almacen {
         return lista;
     }
 
+    /** Cambia cada vez que se guarda algo. */
+    long cambio() {
+        return archivo.getBaseFile().lastModified();
+    }
+
     Radar buscar(String id) throws IOException, JSONException {
         for (Radar r : todos()) if (r.id.equals(id)) return r;
         return null;

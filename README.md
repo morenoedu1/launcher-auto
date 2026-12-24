@@ -4,6 +4,8 @@ App chica para marcar radares desde un widget. Va en esta rama, separada del lau
 
 - El punto que se guarda es donde estabas al tocar el widget, no donde terminaste de elegir. Después se puede correr unos metros antes o después sobre la dirección en la que ibas.
 - `nucleo/Punto.java`: cálculo de posición, sin Android. Se prueba con `herramientas/PruebaPunto.java`.
+- `nucleo/Avisador.java`: decide cuándo avisar y qué decir, sin Android; sirve igual para el launcher. Se prueba con `herramientas/PruebaAvisador.java`.
+- `Avisos.java`: servicio en segundo plano; apaga el GPS si el teléfono queda quieto.
 - `Almacen.java`: guarda `radares.json` en el teléfono.
 
 `assets/osm.json` trae los radares de OpenStreetMap (© colaboradores, ODbL). Para actualizarlos: cambiar algo en `herramientas/osm`, que los baja a `datos-osm`, y correr `para_la_app.py`.

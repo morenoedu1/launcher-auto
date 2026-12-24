@@ -11,11 +11,15 @@ import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.text.format.DateFormat;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -47,6 +51,11 @@ public class Lista extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (Avisos.prendido(this)) {
+            // Por si el teléfono lo había cerrado. Si ya anda, no cambia nada.
+            if (conUbicacion()) Avisos.prender(this);
+            else Avisos.apagar(this);
+        }
         mostrar();
     }
 
@@ -72,6 +81,7 @@ public class Lista extends Activity {
         int m = Vistas.dp(this, 16);
         c.setPadding(m, m, m, m);
         agregar(c, Vistas.texto(this, "Radares", 30, Vistas.BLANCO), 0);
+        mostrarAvisos(c);
         agregar(c, Vistas.boton(this, "+ Agregar radar acá", 22, true,
                 () -> startActivity(new Intent(this, Agregar.class))), 76);
         AppWidgetManager w = getSystemService(AppWidgetManager.class);
@@ -100,6 +110,60 @@ public class Lista extends Activity {
         s.setFitsSystemWindows(true);
         s.addView(c);
         setContentView(s);
+    }
+
+    private boolean conUbicacion() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void mostrarAvisos(LinearLayout c) {
+        boolean prendido = Avisos.prendido(this);
+        Switch s = new Switch(this);
+        s.setText(prendido ? "Avisos por voz: prendidos" : "Avisos por voz: apagados");
+        s.setTextSize(20);
+        s.setTextColor(prendido ? Vistas.AMBAR : Vistas.BLANCO);
+        s.setChecked(prendido);
+        s.setOnCheckedChangeListener((b, si) -> {
+            if (si) prenderAvisos();
+            else Avisos.apagar(this);
+            mostrar();
+        });
+        agregar(c, s, 64);
+        if (!prendido) return;
+        if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) {
+            agregar(c, Vistas.boton(this, "Para que no se corte: permitir uso de batería", 15, false,
+                    () -> startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:" + getPackageName())))), 56);
+        }
+        if (!Arranque.puedeSolo(this)) {
+            agregar(c, Vistas.boton(this, "Para que siga solo al reiniciar: ubicación \"todo el tiempo\"", 15, false,
+                    () -> requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 3)), 56);
+        }
+    }
+
+    private void prenderAvisos() {
+        if (!conUbicacion()) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION}, 2);
+            return;
+        }
+        if (!getSystemService(LocationManager.class).isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            Toast.makeText(this, "Prendé la ubicación del teléfono", Toast.LENGTH_LONG).show();
+        }
+        Avisos.prender(this);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int codigo, String[] permisos, int[] r) {
+        if (codigo == 2 && r.length > 0) {
+            if (conUbicacion()) prenderAvisos();
+            else Toast.makeText(this, "Sin la ubicación precisa no puedo avisarte", Toast.LENGTH_LONG).show();
+        }
+        mostrar();
     }
 
     private void mostrarDeInternet(LinearLayout c) {

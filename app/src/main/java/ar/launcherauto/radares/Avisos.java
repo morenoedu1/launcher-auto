@@ -1,0 +1,223 @@
+package ar.launcherauto.radares;
+
+import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorManager;
+import android.hardware.TriggerEvent;
+import android.hardware.TriggerEventListener;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.util.Log;
+
+import org.json.JSONException;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import ar.launcherauto.radares.nucleo.Avisador;
+import ar.launcherauto.radares.nucleo.Punto;
+import ar.launcherauto.radares.nucleo.Zona;
+
+/**
+ * Sigue el GPS en segundo plano y avisa por voz.
+ * Si el teléfono queda quieto apaga el GPS, y lo vuelve a prender cuando el sensor siente movimiento.
+ */
+public class Avisos extends Service implements LocationListener {
+    private static final String APAGAR = "apagar", CANAL = "avisos";
+    /** Sin andar a más de VIAJE m/s durante este rato, se considera estacionado. */
+    private static final long PARADA = 4 * 60000, TANTEO = 90000;
+    private static final double VIAJE = 4;
+
+    private final Handler reloj = new Handler(Looper.getMainLooper());
+    private final Avisador avisador = new Avisador();
+    private final TriggerEventListener alMoverse = new TriggerEventListener() {
+        @Override
+        public void onTrigger(TriggerEvent e) {
+            seguir(TANTEO);
+        }
+    };
+    private LocationManager gps;
+    private SensorManager sensores;
+    private PowerManager.WakeLock despierto;
+    private Voz voz;
+    private Almacen almacen;
+    private long leido = -1, dormirA;
+    private boolean siguiendo;
+
+    static SharedPreferences ajustes(Context c) {
+        return c.getSharedPreferences("ajustes", MODE_PRIVATE);
+    }
+
+    static boolean prendido(Context c) {
+        return ajustes(c).getBoolean("avisos", false);
+    }
+
+    static void prender(Context c) {
+        ajustes(c).edit().putBoolean("avisos", true).apply();
+        c.startForegroundService(new Intent(c, Avisos.class));
+    }
+
+    static void apagar(Context c) {
+        ajustes(c).edit().putBoolean("avisos", false).apply();
+        c.stopService(new Intent(c, Avisos.class));
+    }
+
+    static void crearCanal(Context c) {
+        c.getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel(CANAL, "Avisos de radares", NotificationManager.IMPORTANCE_LOW));
+    }
+
+    static Notification.Builder notificacion(Context c, String titulo, String texto) {
+        PendingIntent abrir = PendingIntent.getActivity(c, 0, new Intent(c, Lista.class), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(c, CANAL).setSmallIcon(R.drawable.aviso).setContentTitle(titulo)
+                .setContentText(texto).setContentIntent(abrir);
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        crearCanal(this);
+        startForeground(1, fija("Te aviso por voz"));
+        gps = getSystemService(LocationManager.class);
+        sensores = getSystemService(SensorManager.class);
+        despierto = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "radares:avisos");
+        despierto.setReferenceCounted(false);
+        almacen = new Almacen(this);
+        voz = new Voz(this);
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            stopSelf();
+            return;
+        }
+        seguir(PARADA);
+    }
+
+    @Override
+    public int onStartCommand(Intent i, int f, int id) {
+        if (i != null && APAGAR.equals(i.getAction())) {
+            apagar(this);
+            return START_NOT_STICKY;
+        }
+        return START_STICKY;
+    }
+
+    private Notification fija(String texto) {
+        PendingIntent p = PendingIntent.getService(this, 1, new Intent(this, Avisos.class).setAction(APAGAR), PendingIntent.FLAG_IMMUTABLE);
+        return notificacion(this, "Avisos de radares prendidos", texto).setOngoing(true)
+                .addAction(new Notification.Action.Builder(null, "Apagar", p).build()).build();
+    }
+
+    private void estado(String texto) {
+        getSystemService(NotificationManager.class).notify(1, fija(texto));
+    }
+
+    private void seguir(long rato) {
+        dormirA = SystemClock.elapsedRealtime() + rato;
+        if (siguiendo) return;
+        siguiendo = true;
+        despierto.acquire();
+        escuchar(1000);
+        estado("Te aviso por voz");
+        reloj.postDelayed(this::revisar, 15000);
+    }
+
+    private void revisar() {
+        if (SystemClock.elapsedRealtime() < dormirA) {
+            reloj.postDelayed(this::revisar, 15000);
+            return;
+        }
+        siguiendo = false;
+        Sensor s = sensores.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION);
+        if (s != null && sensores.requestTriggerSensor(alMoverse, s)) gps.removeUpdates(this);
+        else escuchar(20000); // Sin ese sensor, mira cada tanto.
+        despierto.release();
+        estado("En espera hasta que salgas");
+    }
+
+    private void escuchar(long cada) {
+        try {
+            gps.removeUpdates(this);
+            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, cada, 0, this, Looper.getMainLooper());
+        } catch (SecurityException e) {
+            stopSelf();
+        }
+    }
+
+    @Override
+    public void onLocationChanged(Location l) {
+        if (l.hasAccuracy() && l.getAccuracy() > 60) return;
+        if (l.hasSpeed() && l.getSpeed() > VIAJE) seguir(PARADA);
+        leerRadares();
+        String texto = avisador.mover(new Punto(l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() : 0,
+                l.hasBearing() ? l.getBearing() : Double.NaN, l.getElapsedRealtimeNanos() / 1000000));
+        if (texto != null) {
+            Log.i("Radares", "aviso: " + texto);
+            voz.decir(texto);
+        }
+    }
+
+    /** Vuelve a leer sólo si marcaste, cambiaste o borraste alguno. */
+    private void leerRadares() {
+        long cambio = almacen.cambio();
+        if (cambio == leido) return;
+        leido = cambio;
+        List<Radar> todos = new ArrayList<>();
+        try {
+            todos.addAll(almacen.todos());
+        } catch (IOException | JSONException e) {
+            Log.e("Radares", "No pude leer los propios", e);
+        }
+        todos.addAll(DeInternet.todos(this));
+        List<Zona> zonas = new ArrayList<>();
+        for (Radar r : todos) {
+            zonas.add(new Zona(r.lat, r.lon, r.rumbo(), r.limite, r.tipo.equals(Radar.CAMARA)));
+        }
+        avisador.zonas(zonas);
+    }
+
+    @Override
+    public void onProviderEnabled(String p) {
+        estado("Te aviso por voz");
+    }
+
+    @Override
+    public void onProviderDisabled(String p) {
+        estado("No puedo avisar: prendé la ubicación del teléfono");
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onStatusChanged(String p, int e, Bundle b) { }
+
+    @Override
+    public void onDestroy() {
+        reloj.removeCallbacksAndMessages(null);
+        gps.removeUpdates(this);
+        Sensor s = sensores.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION);
+        if (s != null) sensores.cancelTriggerSensor(alMoverse, s);
+        despierto.release();
+        voz.cerrar();
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent i) {
+        return null;
+    }
+}
