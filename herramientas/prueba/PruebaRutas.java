@@ -20,6 +20,14 @@ public class PruebaRutas {
             for (Ruta.Maniobra m : o.maniobras) if (n++ < 14 || n > o.maniobras.size() - 8) System.out.printf("  km %7.2f  %s%s%s%n", m.s / 1000, T[m.tipo], m.tipo == Ruta.ROTONDA ? ", salida " + m.salida : "", m.nombre == null ? "" : ": " + m.nombre);
             System.out.println("  " + o.maniobras.size() + " maniobras. Memoria: " + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1000000 + " MB");
         }
+        Buscador b = new Buscador(new Paquete((p, z) -> { r.seek(p); r.readFully(z); }));
+        double[] c = dos("-33.7456,-61.9688");
+        for (String q : new String[]{"rosario", "belgrano y san martin", "moreno y maipu", "san martin y cordoba, rosario", "castelli 850", "ypf", "hospital", "kartodromo", "aeropuerto rosario", "mar del plata", "obelisco"}) {
+            long t = System.nanoTime();
+            java.util.List<Buscador.Lugar> l = b.buscar(q, c[0], c[1]);
+            System.out.printf("%n¿%s? %d ms%n", q, (System.nanoTime() - t) / 1000000);
+            for (int i = 0; i < Math.min(5, l.size()); i++) System.out.println("  " + l.get(i).nombre + " (" + l.get(i).detalle + ")");
+        }
     }
 
     static double[] dos(String s) {

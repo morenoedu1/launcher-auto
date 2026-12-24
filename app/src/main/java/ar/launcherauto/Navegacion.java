@@ -64,9 +64,11 @@ final class Navegacion {
             if (n != pedido.get()) return;
             List<Buscador.Lugar> l = Collections.emptyList();
             boolean fallo = false;
+            long t = System.currentTimeMillis();
             try {
                 if (buscador == null) buscador = new Buscador(p);
                 l = buscador.buscar(texto, x, y);
+                Log.i("Destino", "búsqueda: " + l.size() + " en " + (System.currentTimeMillis() - t) + " ms");
             } catch (IOException | RuntimeException e) {
                 Log.w("Destino", e);
                 fallo = true;

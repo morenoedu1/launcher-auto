@@ -1,10 +1,12 @@
 package ar.launcherauto.motor;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Busca destinos en el mapa guardado: ciudades, esquinas, calles y lugares. */
 public final class Buscador {
@@ -39,14 +42,39 @@ public final class Buscador {
         mapa = new Mapa(p.fino(), null);
     }
 
+    /** Minúsculas sin acentos y sólo letras, números y espacios simples. A mano, porque corre miles de veces. */
     static String llano(String s) {
-        return Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-z0-9]+", " ").trim();
+        StringBuilder r = new StringBuilder(s.length());
+        boolean hueco = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = Character.toLowerCase(s.charAt(i));
+            if (c > 127) c = sinAcento(c);
+            if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
+                if (hueco && r.length() > 0) r.append(' ');
+                hueco = false;
+                r.append(c);
+            } else hueco = true;
+        }
+        return r.toString();
+    }
+
+    private static char sinAcento(char c) {
+        if (c >= 'à' && c <= 'å') return 'a';
+        if (c == 'ç') return 'c';
+        if (c >= 'è' && c <= 'ë') return 'e';
+        if (c >= 'ì' && c <= 'ï') return 'i';
+        if (c == 'ñ') return 'n';
+        if (c >= 'ò' && c <= 'ö') return 'o';
+        if (c >= 'ù' && c <= 'ü') return 'u';
+        return ' ';
     }
 
     /** Palabras que no ayudan a distinguir una calle. */
     private static String calle(String s) {
-        return llano(s).replaceAll("\\b(avenida|avda|av|calle|boulevard|bulevar|bv|general|gral|intendente|int|presidente|pte|doctor|dr|ruta nacional|ruta provincial)\\b", " ").replaceAll(" +", " ").trim();
+        return SOBRA.matcher(llano(s)).replaceAll(" ").replaceAll(" +", " ").trim();
     }
+
+    private static final Pattern SOBRA = Pattern.compile("\\b(avenida|avda|av|calle|boulevard|bulevar|bv|general|gral|intendente|int|presidente|pte|doctor|dr|ruta nacional|ruta provincial)\\b");
 
     private synchronized List<Ciudad> ciudades() throws IOException {
         if (ciudades != null) return ciudades;
@@ -66,7 +94,50 @@ public final class Buscador {
         return ciudades = l;
     }
 
-    private BufferedReader leer() throws IOException { return new BufferedReader(new InputStreamReader(paquete.lugares(), StandardCharsets.UTF_8), 32768); }
+    private BufferedReader leer() throws IOException { return new BufferedReader(new InputStreamReader(new ByteArrayInputStream(texto()), StandardCharsets.UTF_8), 32768); }
+
+    private byte[] texto, doblado;
+
+    /** Todos los lugares, y una copia del mismo largo en minúsculas sin acentos para buscar rápido (1 = saltear). */
+    private synchronized byte[] texto() throws IOException {
+        if (texto != null) return texto;
+        ByteArrayOutputStream o = new ByteArrayOutputStream(1 << 23);
+        byte[] t = new byte[32768];
+        try (InputStream e = paquete.lugares()) { for (int n; (n = e.read(t)) > 0; ) o.write(t, 0, n); }
+        byte[] b = o.toByteArray(), d = new byte[b.length];
+        for (int i = 0; i < b.length; i++) {
+            int c = b[i];
+            if (c == (byte) 0xC3 && i + 1 < b.length) {
+                d[i] = (byte) sinAcento(Character.toLowerCase((char) (0xC0 | b[i + 1] & 0x3F)));
+                d[++i] = 1;
+            } else d[i] = (byte) (c >= 'A' && c <= 'Z' ? c + 32 : c);
+        }
+        doblado = d;
+        return texto = b;
+    }
+
+    /** Los renglones de lugares donde aparece esa palabra. */
+    private List<String> renglones(String palabra) throws IOException {
+        List<String> l = new ArrayList<>();
+        byte[] b = texto(), d = doblado, p = palabra.getBytes(StandardCharsets.US_ASCII);
+        for (int i = 0, inicio = 0; i < d.length; i++) {
+            if (d[i] == 10) { inicio = i + 1; continue; }
+            if (d[i] != p[0]) continue;
+            int j = i, k = 0;
+            while (k < p.length && j < d.length) {
+                if (d[j] == 1) j++;
+                else if (d[j] == p[k]) { j++; k++; }
+                else break;
+            }
+            if (k < p.length) continue;
+            int f = i;
+            while (f < b.length && b[f] != 10) f++;
+            if (b[inicio] == 'p') l.add(new String(b, inicio, f - inicio, StandardCharsets.UTF_8));
+            i = f;
+            inicio = f + 1;
+        }
+        return l;
+    }
 
     /** La localidad de un punto. */
     private String localidad(double x, double y) throws IOException {
@@ -101,7 +172,7 @@ public final class Buscador {
             }
         }
         String[] esquina = llano(donde).split(" (y|e|esquina|esq) ");
-        if (esquina.length > 1 && esquina[0].length() > 1) esquinas(l, esquina[0], esquina[1], bx, by);
+        if (esquina.length > 1 && esquina[0].length() > 1) esquinas(l, esquina[0], esquina[1], bx, by, x, y);
         String corto = llano(donde);
         for (Ciudad c : ciudades()) {
             double p = parecido(c.llano, q);
@@ -118,9 +189,10 @@ public final class Buscador {
             double[] c = cercano(e.getValue(), bx, by);
             l.add(nuevo(e.getKey(), "Calle · " + localidad(c[0], c[1]) + " · " + lejos(Red.metros(c[0], c[1], x, y)) + (sinNumero.equals(corto) ? "" : " · sin la altura exacta"), c[0], c[1], p * 92 + 14 - Red.metros(c[0], c[1], bx, by) / 900));
         }
-        try (BufferedReader r = leer()) {
-            for (String s; (s = r.readLine()) != null; ) {
-                if (s.charAt(0) != 'p') continue;
+        String larga = "";
+        for (String w : corto.split(" ")) if (w.length() > larga.length()) larga = w;
+        if (!larga.isEmpty()) {
+            for (String s : renglones(larga)) {
                 String[] t = s.split("\t");
                 double p = Math.max(parecido(llano(t[1]), corto), t[2].isEmpty() ? 0 : parecido(llano(t[2]), corto) * .7);
                 if (p == 0) continue;
@@ -202,7 +274,7 @@ public final class Buscador {
         return r;
     }
 
-    private void esquinas(List<Lugar> l, String a, String b, double x, double y) throws IOException {
+    private void esquinas(List<Lugar> l, String a, String b, double x, double y, double yo, double yoY) throws IOException {
         Map<Long, String> pa = new HashMap<>();
         Map<String, List<Calle>> t = calles(x, y);
         a = calle(a);
@@ -215,6 +287,7 @@ public final class Buscador {
             for (Calle c : e.getValue()) for (int i = 0; i < c.x.length; i++) pa.put(Red.clave(c.x[i], c.y[i]), e.getKey());
         }
         Set<String> ya = new HashSet<>();
+        int antes = l.size();
         for (Map.Entry<String, List<Calle>> e : t.entrySet()) {
             double p = parecido(calle(e.getKey()), b);
             if (p == 0) continue;
@@ -225,8 +298,17 @@ public final class Buscador {
                     String en = localidad(c.x[i], c.y[i]);
                     if (!ya.add(o + "|" + e.getKey() + "|" + en)) continue;
                     double d = Red.metros(c.x[i], c.y[i], x, y);
-                    l.add(nuevo(o + " y " + e.getKey(), "Esquina · " + en + " · " + lejos(d), c.x[i], c.y[i], 130 + (p + notas.get(o)) * 30 - d / 900));
+                    l.add(nuevo(o + " y " + e.getKey(), "Esquina · " + en + " · " + lejos(Red.metros(c.x[i], c.y[i], yo, yoY)), c.x[i], c.y[i], 130 + (p + notas.get(o)) * 30 - d / 900));
                 }
+        }
+        if (l.size() > antes) return;
+        // no se cruzan: las dos calles por separado
+        for (Map.Entry<String, List<Calle>> e : t.entrySet()) {
+            String n = calle(e.getKey());
+            double p = Math.max(parecido(n, a), parecido(n, b));
+            if (p == 0) continue;
+            double[] c = cercano(e.getValue(), x, y);
+            l.add(nuevo(e.getKey(), "No encontré esa esquina · calle de " + localidad(c[0], c[1]), c[0], c[1], p * 90 - Red.metros(c[0], c[1], x, y) / 900));
         }
     }
 }

@@ -88,6 +88,7 @@ final class Destinos {
     }
 
     AlertDialog mostrar() {
+        n.buscar("zz", x, y, (l, f) -> { }); // que ya esté todo cargado cuando escriba
         float q = a.getResources().getDisplayMetrics().density;
         LinearLayout v = new LinearLayout(a);
         v.setOrientation(LinearLayout.VERTICAL);
@@ -105,6 +106,7 @@ final class Destinos {
         nada.setPadding((int) (8 * q), (int) (12 * q), (int) (8 * q), (int) (12 * q));
         v.addView(nada);
         ListView l = new ListView(a);
+        l.setMinimumHeight((int) (200 * q));
         l.setAdapter(filas);
         v.addView(l, new LinearLayout.LayoutParams(-1, 0, 1));
         l.setOnItemClickListener((p, w, i, id) -> {

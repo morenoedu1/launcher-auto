@@ -86,10 +86,10 @@ adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcheraut
 adb logcat -d -s Radares | grep -q "llegaron los del teléfono"
 # un viaje, simulado
 adb shell input tap $(sed -n 5p /tmp/toques); sleep 3
-adb shell input tap 512 140; sleep 1; adb shell input text rosario; sleep 5
+sleep 5; adb shell input tap 512 140; sleep 1; adb shell input text rosario; sleep 8
 adb exec-out screencap -p > $V/android-destinos.png
-adb shell input keyevent 111; sleep 1
-toca 'Rosario&'; sleep 6
+adb logcat -d -s Destino
+toca 'Rosario&'; sleep 8
 adb exec-out screencap -p > $V/android-camino.png
 toca '[Ss](?:imular|IMULAR)"'; sleep 25
 adb exec-out screencap -p > $V/android-viaje.png
