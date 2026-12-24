@@ -81,11 +81,12 @@ toca 'Buscar act'; sleep 6; adb exec-out screencap -p > $V/android-actualizar.pn
 adb shell input keyevent 4; sleep 1
 # los radares del teléfono: un servidor de mentira en el mismo equipo
 adb reverse tcp:47321 tcp:47321
-(cd /tmp && mkdir -p srv && echo '{"version":1,"radares":[{"id":"x1","lat":-33.70,"lon":-61.97,"tipo":"radar","limite":40,"rumbo":10}],"desactivados":["osm32382607"]}' > srv/radares.json && cd srv && timeout 900 python3 -m http.server 47321 > /tmp/srv.log 2>&1) &
+(cd /tmp && mkdir -p srv && echo '{"version":1,"radares":[{"id":"x1","lat":-33.70,"lon":-61.97,"tipo":"radar","limite":40,"rumbo":10}],"desactivados":["osm32382607"]}' > srv/radares.json && echo ok > srv/avisar && cd srv && timeout 900 python3 -m http.server 47321 > /tmp/srv.log 2>&1) &
 adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcherauto/.Principal; sleep 9
 adb logcat -d -s Radares | grep -q "llegaron los del teléfono"
 # con los avisos apagados no hay que pedirle nada al teléfono (lo dejaría callado): ni al abrir, ni desde el menú, ni en un viaje
 adb shell input tap $(sed -n 4p /tmp/toques); sleep 3
+grep "GET /avisar" /tmp/srv.log # al apagarlos, le devuelve la voz al teléfono
 pedidos() { grep -c "GET /radares.json" /tmp/srv.log || true; }
 ANTES=$(pedidos); [ "$ANTES" -ge 1 ]
 adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcherauto/.Principal; sleep 9

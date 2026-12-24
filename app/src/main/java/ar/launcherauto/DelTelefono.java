@@ -4,6 +4,7 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.RouteInfo;
+import android.os.SystemClock;
 import android.util.AtomicFile;
 import android.util.Log;
 
@@ -52,7 +53,7 @@ final class DelTelefono {
                 for (InetAddress d : dondes(c)) {
                     String s;
                     try {
-                        s = traer(d);
+                        s = traer(d, "/radares.json");
                         leer(s, new ArrayList<>(), new HashSet<>()); // que esté sano antes de guardarlo
                     } catch (IOException | JSONException e) {
                         continue;
@@ -67,6 +68,27 @@ final class DelTelefono {
                 }
             } finally {
                 buscando = false;
+                // los apagaron mientras llegaba la respuesta: ese pedido también lo dejó callado
+                if (!Radares.prendido(c)) soltar(c);
+            }
+        }).start();
+    }
+
+    /** Acá ya no se avisa: que el teléfono vuelva a avisar ahora, sin esperar los 11 minutos. */
+    static void soltar(Context x) {
+        Context c = x.getApplicationContext();
+        new Thread(() -> {
+            for (int i = 0; i < 3 && !Radares.prendido(c); i++) {
+                for (InetAddress d : dondes(c)) {
+                    try {
+                        traer(d, "/avisar");
+                        Log.i("Radares", "el teléfono vuelve a avisar");
+                        return;
+                    } catch (IOException e) {
+                        Log.i("Radares", "sin respuesta de " + d.getHostAddress());
+                    }
+                }
+                SystemClock.sleep(3000);
             }
         }).start();
     }
@@ -80,11 +102,11 @@ final class DelTelefono {
         return l;
     }
 
-    private static String traer(InetAddress d) throws IOException {
+    private static String traer(InetAddress d, String que) throws IOException {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(d, PUERTO), 1500);
             s.setSoTimeout(4000);
-            s.getOutputStream().write("GET /radares.json HTTP/1.0\r\nHost: launcher\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+            s.getOutputStream().write("GET " + que + " HTTP/1.0\r\nHost: launcher\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] t = new byte[8192];
             InputStream e = s.getInputStream();

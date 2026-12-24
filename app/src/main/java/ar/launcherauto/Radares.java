@@ -67,6 +67,7 @@ public final class Radares extends Service implements LocationListener {
     static void apagar(Context c) {
         anotar(c, false);
         revisar(c);
+        DelTelefono.soltar(c);
     }
 
     /** Hace falta para los avisos de radares o para un recorrido. Arrancarlo, sólo con la app a la vista: Android no deja prender el GPS desde atrás. */

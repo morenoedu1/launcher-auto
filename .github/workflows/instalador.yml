@@ -132,3 +132,37 @@ jobs:
           gh release create "v0.6.${{ github.run_number }}" salida/*.apk --target "${{ github.sha }}" \
             --title "Launcher del auto 0.6.${{ github.run_number }}" \
             --notes "Para el teléfono, bajá launcher-telefono.apk. Para la pantalla del auto, launcher-estereo.apk. Los 'sin mapa' son para el botón de actualizar. Calles: © colaboradores de OpenStreetMap, licencia ODbL. mapa:$(cut -d' ' -f1 app/src/main/assets/mapa.txt)"
+
+  # la versión anterior, bajada como la baja cualquiera, tiene que poder pasar a la que se acaba de publicar
+  actualizar:
+    needs: armar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Permitir el teléfono virtual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p /tmp/act
+          gh release list --limit 2 --json tagName --jq '.[].tagName' | tee /tmp/act/versiones
+          curl -fsSL -o /tmp/act/anterior.apk "https://github.com/${{ github.repository }}/releases/download/$(sed -n 2p /tmp/act/versiones)/launcher-estereo.apk"
+      - name: Actualizar desde el botón
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          target: default
+          cores: 2
+          ram-size: 2048M
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
+          script: bash herramientas/prueba/actualizar.sh
+      - name: Guardar las capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: actualizar
+          path: /tmp/act/*.png
