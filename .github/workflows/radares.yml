@@ -3,6 +3,7 @@ name: Armar app de radares
 on:
   push:
     branches: [radares-telefono]
+    paths-ignore: ['herramientas/osm/**', '.github/workflows/osm.yml', 'datos-osm/**']
 
 permissions:
   contents: write

@@ -1,0 +1,28 @@
+name: Bajar radares de OpenStreetMap
+
+on:
+  push:
+    branches: [radares-telefono]
+    paths: ['herramientas/osm/**', '.github/workflows/osm.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  bajar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq osmium-tool
+          pip install --break-system-packages osmium
+          curl -fL --retry 3 -o /tmp/ar.osm.pbf https://download.geofabrik.de/south-america/argentina-latest.osm.pbf
+          osmium tags-filter /tmp/ar.osm.pbf n/highway=speed_camera r/type=enforcement -o /tmp/r.osm.pbf
+          osmium extract -b -63.6,-35.0,-60.3,-32.5 /tmp/ar.osm.pbf -o /tmp/z.osm.pbf
+          osmium tags-filter /tmp/z.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,residential n/place=city,town,village -o /tmp/z2.osm.pbf
+          mkdir -p datos-osm
+          python3 herramientas/osm/extraer.py /tmp/r.osm.pbf /tmp/z2.osm.pbf datos-osm
+          git add datos-osm
+          git -c user.name=pruebas -c user.email=pruebas@users.noreply.github.com commit -qm "Radares de OpenStreetMap" || exit 0
+          git pull -q --rebase && git push -q origin HEAD:radares-telefono
