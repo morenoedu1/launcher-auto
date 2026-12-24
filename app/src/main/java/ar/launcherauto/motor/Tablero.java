@@ -225,17 +225,55 @@ final class Tablero {
 
     private static void placa(Lienzo g, Motor m, boolean der, float y0, float y1, int[] metal) {
         for (int i = 5; i > 0; i--) { trazar(g, placa(der, y0 + 4, y1 + 4, i * 1.8f)); g.pintar(0x38000000); }
-        // canto pulido: arriba agarra la luz, abajo queda en sombra
         trazar(g, placa(der, y0, y1, 0));
-        g.pintar(Motor.mezcla(m.metal, 0xFFFFFFFF, .85), tono(m.metal, .34), y0, y1);
-        trazar(g, placa(der, y0, y1, -3.2f));
-        g.pintar(tono(m.metal, .42), Motor.mezcla(m.metal, 0xFFFFFFFF, .55), y0, y1);
-        trazar(g, placa(der, y0, y1, -4.4f));
+        g.pintar(tono(m.metal, .5));
+        bisel(g, placa(der, y0, y1, 0), placa(der, y0, y1, -BISEL), m.metal, false);
+        trazar(g, placa(der, y0, y1, -BISEL));
         g.pintarTextura(metal, 1280, 720);
         float k = (y1 - y0) * .4f;
         g.pintar(0x3CFFFFFF, 0x00FFFFFF, y0, y0 + k);
         g.pintar(0x00000000, 0x4A000000, y1 - k, y1);
-        if (y1 - y0 > 200) for (int i = 0; i < 2; i++) tornillo(g, m, der ? 2 * CX - 57 : 57, i == 0 ? y0 + 23 : y1 - 23, 20 + i * 35);
+        if (y1 - y0 > 200) for (int i = 0; i < 2; i++) tornillo(g, m, der ? 2 * CX - 60 : 60, i == 0 ? y0 + 26 : y1 - 26, 20 + i * 35);
+    }
+
+    /** Ancho del borde biselado de las placas. */
+    static final float BISEL = 9;
+
+    /**
+     * Borde cortado en ángulo y pulido. Cada tramo se ilumina según hacia dónde mira, con la luz arriba a la
+     * izquierda, y suma reflejos que cambian a lo largo del borde. Hundido: el corte mira hacia adentro.
+     */
+    static void bisel(Lienzo g, float[] f, float[] d, int color, boolean hundido) {
+        int n = f.length / 2;
+        double s = 0;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            double ax = f[2 * i], ay = f[2 * i + 1], bx = f[2 * j], by = f[2 * j + 1], l = Math.hypot(bx - ax, by - ay);
+            double cx = d[2 * i], cy = d[2 * i + 1], ex = d[2 * j], ey = d[2 * j + 1];
+            if (l < .01) continue;
+            // normal hacia afuera, perpendicular al borde
+            double nx = (by - ay) / l, ny = -(bx - ax) / l;
+            if (nx * (ax + bx - cx - ex) + ny * (ay + by - cy - ey) < 0) { nx = -nx; ny = -ny; }
+            double luz = -.5 * nx - .87 * ny;
+            if (hundido) luz = -luz;
+            int partes = Math.max(1, (int) (l / 5));
+            for (int q = 0; q < partes; q++) {
+                double u = q / (double) partes, v = Math.min(1, (q + 1.25) / partes), w = s + l * u;
+                double reflejo = .20 * Math.sin(w / 37) + .13 * Math.sin(w / 14.5 + 1) + .5 * Math.pow(Math.max(0, Math.sin(w / 71 + .6)), 14);
+                double k = .74 + .62 * luz + reflejo * (.45 + .55 * Math.abs(luz));
+                g.empezar();
+                g.mover((float) (ax + (bx - ax) * u), (float) (ay + (by - ay) * u));
+                g.linea((float) (ax + (bx - ax) * v), (float) (ay + (by - ay) * v));
+                g.linea((float) (cx + (ex - cx) * v), (float) (cy + (ey - cy) * v));
+                g.linea((float) (cx + (ex - cx) * u), (float) (cy + (ey - cy) * u));
+                g.cerrar();
+                g.pintar(k > 1 ? Motor.mezcla(color, 0xFFFFFFFF, Math.min(.96, (k - 1) * 1.9 + .1)) : tono(color, Math.max(.24, k)));
+            }
+            // aristas: filo claro afuera y quiebre contra la cara
+            g.raya((float) ax, (float) ay, (float) bx, (float) by, 1.1f, luz > 0 ? 0xB0FFFFFF : 0x90000000);
+            g.raya((float) cx, (float) cy, (float) ex, (float) ey, 1.3f, luz > 0 ? 0x70000000 : 0x90FFFFFF);
+            s += l;
+        }
     }
 
     /** Tornillo Allen. */
@@ -278,13 +316,9 @@ final class Tablero {
         disco(g, CX, CY, ARO, Motor.mezcla(m.metal, 0xFFFFFFFF, .2));
         Random z = new Random(5);
         for (float r = 311; r < ARO - 1; r += 1.3f) g.arco(CX, CY, r, 1, 0, 360, (int) (z.nextFloat() * 52) << 24 | (z.nextBoolean() ? 0xFFFFFF : 0));
-        g.arco(CX, CY, ARO - 1, 2, 180, 180, 0x99FFFFFF);
-        g.arco(CX, CY, ARO - 1, 2, 0, 180, 0x99000000);
-        // chaflán pulido en el medio del aro
-        g.arco(CX, CY, 334, 2.4f, 0, 360, 0x70000000);
-        g.arco(CX, CY, 332, 1.6f, 0, 360, 0xA0FFFFFF);
-        g.arco(CX, CY, 312, 2, 0, 180, 0xC0FFFFFF);
-        g.arco(CX, CY, 312, 2, 180, 180, 0x99000000);
+        int claro = Motor.mezcla(m.metal, 0xFFFFFFFF, .12);
+        bisel(g, circulo(ARO), circulo(ARO - 9), claro, false);
+        bisel(g, circulo(319), circulo(310), claro, true);
         g.ovalo(CX, CY, 310, 310, 0xFF0B0D10);
     }
 }

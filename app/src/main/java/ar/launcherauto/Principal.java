@@ -355,7 +355,7 @@ public final class Principal extends Activity implements LocationListener {
         }
         if (!musica.conPermiso) {
             mostrar(new AlertDialog.Builder(this).setTitle("Conectar la música")
-                    .setMessage("Esta es la versión para el teléfono: muestra la canción de Spotify, sin la tapa del disco. La versión del auto muestra también la tapa.\n\nEn Spotify, entrá a la configuración, buscá \"Estado de transmisión del dispositivo\" y activalo. Después cambiá de canción.")
+                    .setMessage("Esta es la versión para el teléfono: muestra la canción de Spotify, sin la tapa del disco. La versión del auto muestra también la tapa.\n\nEn Spotify, tocá tu foto de perfil, Configuración y privacidad, Reproducción, buscá \"Estado de transmisión del dispositivo\" y activalo. Después cambiá de canción.")
                     .setNegativeButton("Listo", null).setPositiveButton("Abrir Spotify", (d, w) -> musica.abrir()));
             return;
         }

@@ -228,13 +228,13 @@ public final class Motor {
         }
         int f = apretado % 3;
         float a = Tablero.Y0 + f * ALTO_BOTON;
-        Tablero.trazar(g, Tablero.placa(apretado > 2, a + (f == 0 ? 0 : 2), a + ALTO_BOTON - (f == 2 ? 0 : 2), -3));
+        Tablero.trazar(g, Tablero.placa(apretado > 2, a + (f == 0 ? 0 : 2), a + ALTO_BOTON - (f == 2 ? 0 : 2), -Tablero.BISEL));
         g.pintar(luz);
     }
 
     private void musica(Lienzo g) {
         int tinta = tintaMetal();
-        Tablero.trazar(g, Tablero.placa(false, Tablero.Z0, Tablero.Z1, -3));
+        Tablero.trazar(g, Tablero.placa(false, Tablero.Z0, Tablero.Z1, -Tablero.BISEL));
         g.recortarTrazo();
         boolean hay = g.tapa(Tablero.AFUERA, Tablero.Z0, 420, Tablero.Z1 - Tablero.Z0);
         if (hay) {
