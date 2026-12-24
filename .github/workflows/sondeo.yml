@@ -1,0 +1,9 @@
+name: Sondeo de datos
+on: {push: {branches: [sondeo]}}
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash sondeo.sh
