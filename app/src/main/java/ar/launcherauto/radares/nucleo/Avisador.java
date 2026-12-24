@@ -67,10 +67,11 @@ public final class Avisador {
             z.dicho = limite;
         }
         String donde = (camara ? "Cámara a " : "Radar a ") + metros(dMejor, fase) + " metros.";
-        if (primero && limite > 0) donde += " Máxima " + limite + ".";
-        if (limite == 0 || p.vel * 3.6 < limite + 2) return donde;
+        if (limite == 0) return donde;
+        String maxima = " Máxima " + limite + ".";
+        if (p.vel * 3.6 < limite + 2) return donde + maxima;
         // Encima del radar lo urgente va primero.
-        return fase == FASES.length ? "Bajá la velocidad. " + donde : donde + " Bajá la velocidad.";
+        return fase == FASES.length ? "Bajá la velocidad." + maxima + " " + donde : donde + maxima + " Bajá la velocidad.";
     }
 
     /** 0 si está lejos, y 1, 2 o 3 a medida que se acerca. */

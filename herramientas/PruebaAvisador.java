@@ -25,8 +25,8 @@ public class PruebaAvisador {
         System.out.println("bien: " + que + " " + d);
     }
     public static void main(String[] x) {
-        String[] bien = {"Radar a 500 metros. Máxima 60.", "Radar a 200 metros.", "Radar a 50 metros."};
-        String[] rapido = {"Radar a 500 metros. Máxima 60. Bajá la velocidad.", "Radar a 200 metros. Bajá la velocidad.", "Bajá la velocidad. Radar a 50 metros."};
+        String[] bien = {"Radar a 500 metros. Máxima 60.", "Radar a 200 metros. Máxima 60.", "Radar a 50 metros. Máxima 60."};
+        String[] rapido = {"Radar a 500 metros. Máxima 60. Bajá la velocidad.", "Radar a 200 metros. Máxima 60. Bajá la velocidad.", "Bajá la velocidad. Máxima 60. Radar a 50 metros."};
         for (int v : new int[]{70, 90, 110, 130, 160}) ver(viaje(con(z(N, 60)), 45, v, 3000, 2000, 0, false), "a " + v + ", tres avisos y bajar", rapido);
         for (int v : new int[]{20, 40, 60}) ver(viaje(con(z(N, 60)), 45, v, 2000, 1000, 0, false), "a " + v + ", tres avisos", bien);
         ver(viaje(con(z(45, 60)), 225, 60, 2000, 1000, 0, false), "de vuelta no avisa el que controla la ida");
@@ -37,7 +37,7 @@ public class PruebaAvisador {
         ver(viaje(con(z(N, 60)), 45, 60, 2000, 1000, 0, true), "anda aunque el GPS no dé velocidad ni rumbo", bien);
         double[] cerca = Punto.correr(LAT, LON, 45, 60);
         ver(viaje(con(z(45, 80), new Zona(cerca[0], cerca[1], N, 60, false)), 45, 70, 2000, 1000, 0, false), "dos juntos son uno y vale el propio",
-                "Radar a 500 metros. Máxima 80.", "Radar a 200 metros.", "Radar a 50 metros.");
+                "Radar a 500 metros. Máxima 80.", "Radar a 200 metros. Máxima 80.", "Radar a 50 metros. Máxima 80.");
         double[] lejos = Punto.correr(LAT, LON, 45, 1000);
         ver(viaje(con(z(N, 60), new Zona(lejos[0], lejos[1], N, 60, false)), 45, 60, 2000, 1500, 0, false), "dos a 1 km, cada uno sus tres",
                 bien[0], bien[1], bien[2], bien[0], bien[1], bien[2]);
@@ -50,7 +50,7 @@ public class PruebaAvisador {
         a = con();
         viaje(a, 45, 40, 600, -150, 0, false);
         a.zonas(new ArrayList<>(Arrays.asList(z(45, 60))));
-        ver(viaje(a, 45, 40, 120, 500, 0, false), "recién marcado y todavía adelante", "Radar a 100 metros. Máxima 60.", "Radar a 50 metros.");
-        ver(viaje(con(z(N, 60)), 45, 50, 350, 500, 0, false), "si aparece a 350 dice lo que falta", "Radar a 350 metros. Máxima 60.", "Radar a 200 metros.", "Radar a 50 metros.");
+        ver(viaje(a, 45, 40, 120, 500, 0, false), "recién marcado y todavía adelante", "Radar a 100 metros. Máxima 60.", "Radar a 50 metros. Máxima 60.");
+        ver(viaje(con(z(N, 60)), 45, 50, 350, 500, 0, false), "si aparece a 350 dice lo que falta", "Radar a 350 metros. Máxima 60.", "Radar a 200 metros. Máxima 60.", "Radar a 50 metros. Máxima 60.");
     }
 }

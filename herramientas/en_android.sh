@@ -76,8 +76,8 @@ adb logcat -d -s Radares | tee $S/avisos.txt
 sed -n 's/.*aviso: //p' $S/avisos.txt > $S/dicho.txt
 diff - $S/dicho.txt <<'P'
 Radar a 500 metros. Máxima 60. Bajá la velocidad.
-Radar a 200 metros. Bajá la velocidad.
-Bajá la velocidad. Radar a 50 metros.
+Radar a 200 metros. Máxima 60. Bajá la velocidad.
+Bajá la velocidad. Máxima 60. Radar a 50 metros.
 P
 adb shell am start -W -n $APP/.Lista; sleep 2; tocar "Avisos por voz"; sleep 2
 anda() { adb shell dumpsys activity services $APP | grep -q "ServiceRecord.*Avisos"; }
