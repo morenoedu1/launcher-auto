@@ -37,6 +37,10 @@ adb shell input tap $(sed -n 3p /tmp/toques); sleep 3
 adb exec-out screencap -p > $V/android-musica.png
 adb shell input keyevent 4; sleep 1
 adb shell dumpsys gfxinfo ar.launcherauto | grep -E "Total frames|Janky|50th|90th" | tee $V/fluidez.txt || true
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2
+adb shell input swipe 500 500 500 150 300; sleep 1
+adb exec-out screencap -p > $V/android-ajustes2.png
+adb shell input keyevent 4; sleep 1
 adb logcat -d > /tmp/log.txt
 grep -E "AndroidRuntime|FATAL" /tmp/log.txt | tee $V/errores.txt || true
 adb shell pidof ar.launcherauto

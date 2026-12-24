@@ -276,7 +276,7 @@ public final class Motor {
 
     private void ubicacion(Lienzo g) {
         int tinta = tintaMetal(), suave = mezcla(tinta, metal, .22);
-        g.texto(guia.nombre != null ? "Vas por" : guia.hayPosicion ? "Cerca de una calle sin nombre" : "Esperando al GPS", 1224, 606, 18, false, 2, suave);
+        g.texto(guia.nombre != null ? "Vas por" : guia.actual != null ? "Calle sin nombre" : guia.hayPosicion ? "Fuera de la calle" : "Esperando al GPS", 1224, 606, 18, false, 2, suave);
         if (guia.nombre != null) g.texto(corto(g, guia.nombre, 32, 296), 1224, 638, 32, true, 2, tinta);
         if (guia.proxima != null) {
             String d = " a " + distancia(guia.distProxima);
