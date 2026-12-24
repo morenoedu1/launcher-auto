@@ -8,6 +8,8 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.format.DateFormat;
@@ -93,10 +95,46 @@ public class Lista extends Activity {
             }
             agregar(c, Vistas.boton(this, "Compartir una copia", 16, false, () -> compartir(todos)), 56);
         }
+        mostrarDeInternet(c);
         ScrollView s = new ScrollView(this);
         s.setFitsSystemWindows(true);
         s.addView(c);
         setContentView(s);
+    }
+
+    private void mostrarDeInternet(LinearLayout c) {
+        agregar(c, Vistas.texto(this, "De Internet", 24, Vistas.BLANCO), 0);
+        int total = DeInternet.todos(this).size();
+        Location yo = ubicacion();
+        agregar(c, Vistas.texto(this, total + " ya cargados en el país. "
+                + (yo == null ? "Cuando el teléfono sepa dónde estás, acá ves los más cercanos."
+                : "Los más cercanos (tocá uno para verlo en el mapa):"), 15, Vistas.SUAVE), 0);
+        if (yo != null) {
+            for (Radar r : DeInternet.cercanos(this, yo.getLatitude(), yo.getLongitude(), 15)) {
+                double km = Punto.distancia(yo.getLatitude(), yo.getLongitude(), r.lat, r.lon) / 1000;
+                String donde = String.format(Locale.getDefault(), "A %.1f km, hacia el ", km)
+                        + Punto.cardinal(Punto.hacia(yo.getLatitude(), yo.getLongitude(), r.lat, r.lon));
+                TextView t = Vistas.boton(this, r.titulo() + "\n" + donde, 16, false, () -> mapa(r));
+                t.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+                agregar(c, t, 64);
+            }
+        }
+        agregar(c, Vistas.texto(this, "© colaboradores de OpenStreetMap, licencia ODbL", 12, Vistas.SUAVE), 0);
+    }
+
+    /** La última posición que conozca el teléfono, o null. */
+    private Location ubicacion() {
+        Location mejor = null;
+        try {
+            LocationManager m = getSystemService(LocationManager.class);
+            for (String p : m.getProviders(true)) {
+                Location l = m.getLastKnownLocation(p);
+                if (l != null && (mejor == null || l.getTime() > mejor.getTime())) mejor = l;
+            }
+        } catch (SecurityException e) {
+            return null; // Todavía no dio el permiso.
+        }
+        return mejor;
     }
 
     private void agregar(LinearLayout c, View v, int alto) {

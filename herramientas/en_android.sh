@@ -42,6 +42,15 @@ tocar "toco cuando pase"
 adb exec-out screencap -p > $S/4b-ahora.png
 tocar "AHORA"; sleep 4
 adb exec-out screencap -p > $S/5-dos.png
+# El que ya está cargado en Venado: tiene que avisar.
+adb shell input swipe 540 1700 540 700; sleep 2
+adb exec-out screencap -p > $S/6-internet.png
+adb logcat -d | grep -q "FATAL EXCEPTION" && exit 1
+kill $G
+(while true; do adb emu geo fix -61.9777 -33.7123 >/dev/null 2>&1; sleep 1; done) & G=$!
+sleep 6; adb shell input swipe 540 700 540 2000; sleep 1
+tocar "Agregar radar"; sleep 2; adb exec-out screencap -p > $S/7-ya-cargado.png
+tocar "Cancelar"
 adb shell cat /data/data/$APP/files/radares.json | tee $S/radares.json
 python3 - $S/radares.json <<'P'
 import json,sys

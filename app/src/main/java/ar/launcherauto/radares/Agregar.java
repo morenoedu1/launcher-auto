@@ -302,8 +302,18 @@ public class Agregar extends Activity implements LocationListener {
     private void mostrarEstado() {
         if (estado == null) return;
         if (editando) estado.setText("Cambiando un radar guardado");
-        else estado.setText(Punto.enElToque(puntos, toque) == null
-                ? "Buscando GPS… podés ir eligiendo" : porPasar ? "Ya está todo elegido, falta el lugar" : "Lugar anotado ✓");
+        else if (porPasar) estado.setText("Ya está todo elegido, falta el lugar");
+        else estado.setText(lugarAnotado());
+    }
+
+    private String lugarAnotado() {
+        Punto p = Punto.enElToque(puntos, toque);
+        if (p == null) return "Buscando GPS… podés ir eligiendo";
+        for (Radar r : DeInternet.cercanos(this, p.lat, p.lon, 1)) {
+            double d = Punto.distancia(p.lat, p.lon, r.lat, r.lon);
+            if (d < 500) return "Lugar anotado ✓  Ojo: ya hay uno cargado a " + Math.round(d / 10) * 10 + " m";
+        }
+        return "Lugar anotado ✓";
     }
 
     private void fila(LinearLayout c, int alto, TextView... botones) {

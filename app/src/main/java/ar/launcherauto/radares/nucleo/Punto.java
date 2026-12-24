@@ -44,6 +44,19 @@ public final class Punto {
                 lon + Math.toDegrees(metros * Math.sin(r) / (RADIO * Math.cos(Math.toRadians(lat))))};
     }
 
+    /** Metros entre dos lugares. */
+    public static double distancia(double lat1, double lon1, double lat2, double lon2) {
+        double y = Math.toRadians(lat2 - lat1);
+        double x = Math.toRadians(lon2 - lon1) * Math.cos(Math.toRadians((lat1 + lat2) / 2));
+        return Math.hypot(x, y) * RADIO;
+    }
+
+    /** Hacia dónde queda el segundo lugar visto desde el primero. */
+    public static double hacia(double lat1, double lon1, double lat2, double lon2) {
+        double x = (lon2 - lon1) * Math.cos(Math.toRadians((lat1 + lat2) / 2));
+        return (Math.toDegrees(Math.atan2(x, lat2 - lat1)) + 360) % 360;
+    }
+
     public static double opuesto(double rumbo) {
         return (rumbo + 180) % 360;
     }

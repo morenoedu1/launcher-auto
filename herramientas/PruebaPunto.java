@@ -28,6 +28,9 @@ public class PruebaPunto {
         ver(Punto.enElToque(new ArrayList<>(), 0) == null, "sin GPS no inventa");
         double[] l = Punto.correr(lat, lon, 90, -200);
         ver(l[1] < lon && Math.abs(metros(new Punto(l[0], l[1], 0, 0, 0), lat, lon) - 200) < 1, "corre 200 m para atrás");
+        // De Venado Tuerto a Murphy: unos 15 km al noreste.
+        double d = Punto.distancia(lat, lon, -33.6450, -61.8518);
+        ver(d > 15000 && d < 16500 && Punto.cardinal(Punto.hacia(lat, lon, -33.6450, -61.8518)).equals("noreste"), "distancia y dirección");
         ver(Punto.opuesto(270) == 90 && Punto.opuesto(10) == 190, "sentido contrario");
         ver(Punto.cardinal(350).equals("norte") && Punto.cardinal(181).equals("sur"), "nombres de los rumbos");
     }

@@ -6,6 +6,8 @@ App chica para marcar radares desde un widget. Va en esta rama, separada del lau
 - `nucleo/Punto.java`: cálculo de posición, sin Android. Se prueba con `herramientas/PruebaPunto.java`.
 - `Almacen.java`: guarda `radares.json` en el teléfono.
 
+`assets/osm.json` trae los radares de OpenStreetMap (© colaboradores, ODbL). Para actualizarlos: cambiar algo en `herramientas/osm`, que los baja a `datos-osm`, y correr `para_la_app.py`.
+
 Formato: `{"version":1,"radares":[{id, lat, lon, tipo, sentido, rumboMarcado, rumbo, limite, creado}]}`.
 `rumbo` es hacia dónde van los autos controlados (0 = norte); si falta, vale para los dos lados.
 `tipo`: `radar`, `camara` o `pendiente`. Falta: subirlos a la nube para que los lea el launcher.
