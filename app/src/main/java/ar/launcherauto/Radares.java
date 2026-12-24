@@ -165,11 +165,11 @@ public final class Radares extends Service implements LocationListener {
         double rumbo = l.hasBearing() && l.getBearing() != 0 ? l.getBearing() : Double.NaN;
         Navegacion n = Navegacion.actual();
         if (n != null) n.gps(l);
+        if (voz == null || !prendido(this)) return; // sólo indicaciones: los radares los avisa el teléfono
         if (ahora - pedidos > 300000) {
             pedidos = ahora;
             DelTelefono.pedir(this);
         }
-        if (voz == null) return;
         preparar();
         String t = avisador.mover(new Punto(l.getLatitude(), l.getLongitude(), l.getSpeed(), rumbo, l.getElapsedRealtimeNanos() / 1000000));
         if (t != null) {

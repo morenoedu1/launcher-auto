@@ -81,9 +81,19 @@ toca 'Buscar act'; sleep 6; adb exec-out screencap -p > $V/android-actualizar.pn
 adb shell input keyevent 4; sleep 1
 # los radares del teléfono: un servidor de mentira en el mismo equipo
 adb reverse tcp:47321 tcp:47321
-(cd /tmp && mkdir -p srv && echo '{"version":1,"radares":[{"id":"x1","lat":-33.70,"lon":-61.97,"tipo":"radar","limite":40,"rumbo":10}],"desactivados":["osm32382607"]}' > srv/radares.json && cd srv && timeout 200 python3 -m http.server 47321 > /dev/null 2>&1) &
+(cd /tmp && mkdir -p srv && echo '{"version":1,"radares":[{"id":"x1","lat":-33.70,"lon":-61.97,"tipo":"radar","limite":40,"rumbo":10}],"desactivados":["osm32382607"]}' > srv/radares.json && cd srv && timeout 900 python3 -m http.server 47321 > /tmp/srv.log 2>&1) &
 adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcherauto/.Principal; sleep 9
 adb logcat -d -s Radares | grep -q "llegaron los del teléfono"
+# con los avisos apagados no hay que pedirle nada al teléfono (lo dejaría callado): ni al abrir, ni desde el menú, ni en un viaje
+adb shell input tap $(sed -n 4p /tmp/toques); sleep 3
+pedidos() { grep -c "GET /radares.json" /tmp/srv.log || true; }
+ANTES=$(pedidos); [ "$ANTES" -ge 1 ]
+adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcherauto/.Principal; sleep 9
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2; adb shell input swipe 500 500 500 100 300; sleep 1
+toca 'Radares del tel'; sleep 3
+adb exec-out screencap -p > $V/android-del-telefono.png
+adb shell uiautomator dump /sdcard/u.xml > /dev/null || true; adb shell cat /sdcard/u.xml | grep -q "sigue avisando"
+adb shell input keyevent 4; sleep 1
 # un viaje, simulado
 adb shell input tap $(sed -n 5p /tmp/toques); sleep 3
 sleep 5; adb shell input tap 512 140; sleep 1; adb shell input text rosario; sleep 8
@@ -95,6 +105,11 @@ toca '[Ss](?:imular|IMULAR)"'; sleep 25
 adb exec-out screencap -p > $V/android-viaje.png
 adb logcat -d -s Destino Indicaciones | tee $V/viaje.txt
 grep -q "empezamos" $V/viaje.txt; ! grep -q "No sonó" $V/viaje.txt
+adb shell dumpsys activity services ar.launcherauto | grep -m1 "isForeground=true"
+echo "pedidos con avisos prendidos: $ANTES, después de apagarlos: $(pedidos)"; [ "$(pedidos)" -eq "$ANTES" ]
+adb shell input tap $(sed -n 4p /tmp/toques); sleep 8
+adb emu geo fix -61.9777 -33.7121 90 8 5 > /dev/null; sleep 5
+echo "al volver a prenderlos: $(pedidos)"; [ "$(pedidos)" -gt "$ANTES" ]
 adb logcat -d > /tmp/log.txt
 grep -E "AndroidRuntime|FATAL" /tmp/log.txt | tee $V/errores.txt || true
 adb shell pidof ar.launcherauto

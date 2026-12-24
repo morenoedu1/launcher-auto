@@ -230,7 +230,8 @@ Locale ar = new Locale("es", "AR");
             simulandoCamino = false;
             guia.terminarSimulacion();
         }
-        if (segundos++ % 300 == 2) DelTelefono.pedir(this);
+        // cada pedido contestado deja callado al teléfono 11 minutos: sólo si acá se va a avisar
+        if (segundos++ % 300 == 2 && Radares.prendido(this)) DelTelefono.pedir(this);
         motor.hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
         boolean hay = ultimaLectura > 0 && SystemClock.elapsedRealtime() - ultimaLectura < 5000;
         motor.estado = guia.simula ? "Simulación" : !permiso() ? "Falta permiso de GPS" : !gps.isProviderEnabled(LocationManager.GPS_PROVIDER) ? "GPS apagado" : hay ? "GPS listo" : "Buscando GPS…";
@@ -469,11 +470,13 @@ Locale ar = new Locale("es", "AR");
                     break;
                 case 15: volumen(); break;
                 case 16:
-                    DelTelefono.pedir(this);
+                    boolean avisa = Radares.prendido(this);
+                    if (avisa) DelTelefono.pedir(this); // también lo deja callado
                     int k = DelTelefono.cargar(this, new ArrayList<>(), new java.util.HashSet<>());
                     long hace = (System.currentTimeMillis() - datos.getLong("telefonoCuando", 0)) / 60000;
-                    mostrar(new AlertDialog.Builder(this).setTitle("Radares del teléfono").setMessage(k < 0 ? "Todavía no llegaron. El estéreo tiene que usar el internet de tu teléfono, y la app Radares tiene que estar actualizada y con los avisos prendidos."
-                            : (k == 1 ? "Hay 1 radar marcado por vos." : "Hay " + k + " radares marcados por vos.") + " Se actualizaron hace " + (hace < 60 ? hace + " minutos." : hace / 60 + " horas.")).setPositiveButton("Listo", null));
+                    mostrar(new AlertDialog.Builder(this).setTitle("Radares del teléfono").setMessage((k < 0 ? "Todavía no llegaron. El estéreo tiene que usar el internet de tu teléfono, y la app Radares tiene que estar actualizada y con los avisos prendidos."
+                            : (k == 1 ? "Hay 1 radar marcado por vos." : "Hay " + k + " radares marcados por vos.") + " Se actualizaron hace " + (hace < 60 ? hace + " minutos." : hace / 60 + " horas."))
+                            + (avisa ? "" : "\n\nLos avisos del launcher están apagados, así que ahora no se los pido al teléfono: así sigue avisando él.")).setPositiveButton("Listo", null));
                     break;
                 default:
                     mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles, edificios, lugares y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nVoz: Piper, es_AR daniela, sobre grabaciones de OpenSLR 61, con licencia CC BY-SA 4.0.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
