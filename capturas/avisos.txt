@@ -1,14 +1,14 @@
 --------- beginning of main
 --------- beginning of system
-12-24 13:49:58.249  3389  3389 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
-12-24 13:50:10.250  3389  3389 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
-12-24 13:50:16.251  3389  3389 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
-12-24 13:50:21.254  3389  3389 I Radares : pregunta: ¿Sigue ahí el radar?
+12-24 18:52:31.555  3484  3484 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+12-24 18:52:43.557  3484  3484 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
+12-24 18:52:49.557  3484  3484 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
+12-24 18:52:54.558  3484  3484 I Radares : pregunta: ¿Sigue ahí el radar?
 --------- beginning of main
-12-24 13:51:00.261  3389  3389 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
-12-24 13:51:12.262  3389  3389 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
-12-24 13:51:18.265  3389  3389 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
-12-24 13:51:23.267  3389  3389 I Radares : pregunta: ¿Sigue ahí el radar?
-12-24 13:51:28.120  3389  3389 I Radares : respuesta: no está
+12-24 18:53:34.572  3484  3484 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+12-24 18:53:46.573  3484  3484 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
+12-24 18:53:52.574  3484  3484 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
+12-24 18:53:57.575  3484  3484 I Radares : pregunta: ¿Sigue ahí el radar?
+12-24 18:54:02.383  3484  3484 I Radares : respuesta: no está
 --------- beginning of system
 --------- beginning of main
