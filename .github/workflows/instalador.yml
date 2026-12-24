@@ -63,7 +63,7 @@ jobs:
         if: steps.voces.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg
-          pip install --break-system-packages -q piper-tts
+          pip install --break-system-packages -q piper-tts openai-whisper --extra-index-url https://download.pytorch.org/whl/cpu
           mkdir -p /tmp/piper app/src/main/assets/voz
           curl -fsSL --retry 3 https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_AR/daniela/high/MODEL_CARD | tee /tmp/piper/MODEL_CARD
           (cd /tmp/piper && python3 -m piper.download_voices es_AR-daniela-high)
@@ -75,17 +75,6 @@ jobs:
         with:
           path: app/src/main/assets/voz
           key: voces-${{ hashFiles('herramientas/voces.py') }}
-      - name: Escuchar las indicaciones
-        continue-on-error: true
-        run: |
-          which ffmpeg > /dev/null || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) > /dev/null
-          pip install --break-system-packages -q openai-whisper --extra-index-url https://download.pytorch.org/whl/cpu
-          python3 - <<'P'
-          import glob, whisper
-          m = whisper.load_model("small")
-          for f in sorted(glob.glob("app/src/main/assets/voz/*.ogg")):
-              print("VOZ", f.split("/")[-1], m.transcribe(f, language="es", fp16=False)["text"], flush=True)
-          P
       - name: Anotar la versión del mapa y traer la letra técnica
         run: |
           cd app/src/main/assets
@@ -119,6 +108,8 @@ jobs:
           pip install --break-system-packages pillow
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Abrir la app en un Android 10 virtual
+        id: android
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 29
@@ -128,7 +119,20 @@ jobs:
           ram-size: 2048M
           disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
-          script: bash herramientas/prueba/en_android.sh
+          emulator-boot-timeout: 240
+          script: touch /tmp/arranco && bash herramientas/prueba/en_android.sh
+      - name: Segundo intento, si el teléfono virtual no arrancó
+        if: steps.android.outcome == 'failure'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          target: default
+          cores: 2
+          ram-size: 2048M
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
+          script: test ! -e /tmp/arranco && bash herramientas/prueba/en_android.sh
       - name: Guardar las imágenes de prueba
         if: always()
         run: |

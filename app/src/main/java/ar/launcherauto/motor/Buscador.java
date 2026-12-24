@@ -203,6 +203,24 @@ public final class Buscador {
                 l.add(nuevo(t[1], (t[2].isEmpty() ? "" : t[2] + " · ") + localidad(a, b) + " · " + lejos(Red.metros(a, b, x, y)), a, b, z));
                 if (l.size() > 400) podar(l, 60);
             }
+            // "aeropuerto rosario": el nombre no lo dice, pero sí el rubro y la ciudad
+            if (l.isEmpty() && corto.indexOf(' ') > 0) {
+                Map<String, Double> v = new HashMap<>();
+                for (String w : corto.split(" ")) {
+                    if (w.length() < 3) continue;
+                    List<String> k = renglones(w);
+                    if (k.size() > 1500) continue;
+                    for (String s : k) {
+                        if (v.put(s, 0.) != null) continue;
+                        String[] t = s.split("\t");
+                        int a = Integer.parseInt(t[3]), b = Integer.parseInt(t[4]);
+                        String en = localidad(a, b);
+                        if (parecido(llano(t[1] + " " + t[2] + " " + en), corto) == 0) continue;
+                        double d = Red.metros(a, b, x, y);
+                        l.add(nuevo(t[1], (t[2].isEmpty() ? "" : t[2] + " · ") + en + " · " + lejos(d), a, b, 60 - Math.log10(1 + d / 400) * 10));
+                    }
+                }
+            }
         }
         podar(l, 25);
         return l;
@@ -253,7 +271,7 @@ public final class Buscador {
         for (int j = b - 4; j <= b + 4; j++)
             for (int i = a - 4; i <= a + 4; i++)
                 for (Calle c : mapa.calles(j * mapa.COLS + i)) {
-                    if (c.nombre == null || c.sinAuto) continue;
+                    if (c.nombre == null) continue;
                     List<Calle> l = r.get(c.nombre);
                     if (l == null) r.put(c.nombre, l = new ArrayList<>());
                     l.add(c);
