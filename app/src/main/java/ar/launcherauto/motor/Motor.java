@@ -9,8 +9,14 @@ import java.util.Map;
 public final class Motor {
     static final float ALTO_BOTON = 158;
     public static final float[][] BOTON = new float[7][2];
-    public static final int AJUSTES = 6, ANTERIOR = 7, PAUSA = 8, SIGUIENTE = 9, CANCION = 10, RADARES = 11;
-    static final float RADAR_X = 1142, RADAR_Y = 44;
+    public static final int AJUSTES = 6, ANTERIOR = 7, PAUSA = 8, SIGUIENTE = 9, CANCION = 10, RADARES = 11, DESTINO = 12, SILENCIO = 13;
+    static final float RADAR_X = 1142, RADAR_Y = 44, IR_X = 1062;
+    /** El camino en marcha, o null. */
+    public volatile Navegador nav;
+    /** 0 en silencio, hasta 3. */
+    public int volumen = 2;
+    /** Qué pasa con el camino: "Buscando el camino…", o null. */
+    public volatile String aviso;
     private static final float CX = 640, CY = 360, R = 299, AUTO_Y = 470;
 
     static {
@@ -65,14 +71,19 @@ public final class Motor {
 
     int tintaMetal() { return Tablero.luz(metal) > .5 ? 0xFF14171B : 0xFFF6F7F9; }
 
+    /** Si se está mostrando un camino, cambia lo que hace el panel de abajo. */
+    static volatile boolean conCamino;
+
     public static int tocar(float x, float y) {
         if (x > 1182 && y < 88) return AJUSTES;
-        if (x > 1096 && y < 88) return RADARES;
+        if (x > 1102 && y < 88) return RADARES;
+        if (x > 1016 && y < 88) return DESTINO;
         boolean der = x > CX;
         float u = der ? 2 * CX - x : x;
         if (u > Tablero.orilla(y, 0) || u < 10) return -1;
         if (y >= Tablero.Y0 && y < Tablero.Y1) return (int) ((y - Tablero.Y0) / ALTO_BOTON) + (der ? 3 : 0);
-        if (der || y < Tablero.Z0) return -1;
+        if (y < Tablero.Z0) return -1;
+        if (der) return x > 1150 && y > 655 && conCamino ? SILENCIO : DESTINO;
         return y < 636 ? CANCION : u < 136 ? ANTERIOR : u < 236 ? PAUSA : u < 350 ? SIGUIENTE : CANCION;
     }
 
@@ -190,6 +201,7 @@ public final class Motor {
     public void cuadro(Lienzo g, double dt) {
         double meta = deNoche ? 1 : 0;
         noche = noche < 0 ? meta : noche + Math.max(-dt / 2, Math.min(dt / 2, meta - noche));
+        if (nav != null) nav.entre(dt);
         alto += (altura(guia.vel) * lejania - alto) * Math.min(1, dt * 1.4);
         kx = guia.kx();
         double p = INCLINA - Math.atan((AUTO_Y - CY) / F);
@@ -225,9 +237,9 @@ public final class Motor {
             g.raya(x, (float) (52 - Math.max(0, Math.min(1, (temperatura + 5) / 45.0)) * 18), x, 58, 4, t);
             g.tecno(temperatura + "°", x + 17, 46, 34, 0, 0xFFF6F7F9);
         }
-        g.texto(estado, 1098, 45, 20, true, 2, colorEstado);
+        g.texto(estado, 1018, 45, 20, true, 2, colorEstado);
         int ci = internet ? 0xFF8BE0AB : 0xFFB0AEA8;
-        x = 1098 - g.ancho(estado, 20, true) - 32;
+        x = 1018 - g.ancho(estado, 20, true) - 32;
         for (int i = 0; i < 3; i++) g.arco(x, 54, 6 + i * 7, 3.2f, 225, 90, ci);
         g.ovalo(x, 53, 2.8f, 2.8f, ci);
         if (!internet) g.raya(x - 12, 57, x + 12, 32, 3, 0xFFFF7A6E);
@@ -235,7 +247,9 @@ public final class Motor {
             g.ovalo(BOTON[6][0] + 21, BOTON[6][1] - 21, 9, 9, 0xFF14171B);
             g.ovalo(BOTON[6][0] + 21, BOTON[6][1] - 21, 7, 7, 0xFFFF6257);
         }
+        conCamino = nav != null;
         radar(g);
+        ir(g);
         musica(g);
         ubicacion(g);
         if (apretado >= 0) resaltar(g);
@@ -246,10 +260,9 @@ public final class Motor {
         g.ovalo(CX, y + 4, 65, 65, 0x66000000);
         g.ovalo(CX, y, 62, 62, mezcla(metal, 0xFFFFFFFF, .45));
         g.ovalo(CX, y + 1, 59.5f, 59.5f, mezcla(metal, 0xFF000000, .35));
-        boolean pasado = radarCerca != null && radarCerca[3] > 0;
-        g.ovalo(CX, y, 57, 57, pasado ? 0xFFB3231F : 0xFF0F1115);
+        g.ovalo(CX, y, 57, 57, 0xFF0F1115);
         g.tecno(String.valueOf(Math.round(guia.vel)), CX, y - 8, 56, 1, 0xFFFFFFFF);
-        g.texto("km/h", CX, y + 30, 18, true, 1, pasado ? 0xFFFFFFFF : mezcla(detalle, 0xFFFFFFFF, .35));
+        g.texto("km/h", CX, y + 30, 18, true, 1, mezcla(detalle, 0xFFFFFFFF, .35));
     }
 
     /** El botón de los avisos: encendido se ilumina con el color de los detalles. */
@@ -266,9 +279,20 @@ public final class Motor {
         }
     }
 
+    /** El botón para elegir a dónde ir. */
+    private void ir(Lienzo g) {
+        boolean si = nav != null;
+        if (si) {
+            g.ovalo(IR_X, RADAR_Y, 24, 24, 0xFF14171B);
+            g.arco(IR_X, RADAR_Y, 24, 3, 0, 360, detalle);
+        }
+        Iconos.dibujar(g, 24, "", IR_X, RADAR_Y + 1, 30, si ? mezcla(detalle, 0xFFFFFFFF, .25) : tintaMetal());
+    }
+
     private void resaltar(Lienzo g) {
         int luz = Tablero.luz(metal) > .5 ? 0x33000000 : 0x33FFFFFF;
         if (apretado == AJUSTES) { g.ovalo(BOTON[6][0], BOTON[6][1], 29, 29, luz); return; }
+        if (apretado == DESTINO || apretado == SILENCIO) return;
         if (apretado == RADARES) { g.ovalo(RADAR_X, RADAR_Y, 29, 29, luz); return; }
         if (apretado >= ANTERIOR) {
             if (apretado < CANCION) g.ovalo(90 + (apretado - ANTERIOR) * 100, 662, 28, 28, 0x55FFFFFF);
@@ -326,16 +350,98 @@ public final class Motor {
 
     private void ubicacion(Lienzo g) {
         int tinta = tintaMetal(), suave = mezcla(tinta, metal, .18);
+        if (aviso != null) {
+            g.texto(aviso, 1224, 640, 22, true, 2, tinta);
+            return;
+        }
+        if (nav != null) { camino(g, nav, tinta, suave); return; }
         g.texto(guia.nombre != null ? "Vas por" : guia.actual != null ? "Calle sin nombre" : guia.hayPosicion ? "Fuera de la calle" : "Esperando al GPS", 1224, 602, 17, false, 2, suave);
         if (guia.nombre != null) g.texto(corto(g, guia.nombre, 30, 290), 1224, 631, 30, true, 2, tinta);
-        if (radarCerca != null) { cartelRadar(g); return; }
-        if (guia.proxima != null) {
-            String d = " a " + distancia(guia.distProxima);
-            g.texto(corto(g, guia.proxima, 20, 262 - g.ancho(d, 20, true)) + d, 1224, 661, 20, true, 2, tinta);
+        if (radarCerca != null) {
+            Iconos.dibujar(g, Iconos.RADAR, "", 916, 662, 48, tinta);
+            g.texto(radar(), 1224, 664, 21, true, 2, tinta);
+        } else {
+            if (guia.proxima != null) {
+                String d = " a " + distancia(guia.distProxima);
+                g.texto(corto(g, guia.proxima, 20, 262 - g.ancho(d, 20, true)) + d, 1224, 661, 20, true, 2, tinta);
+            }
+            brujula(g, 916, 660);
         }
         double r = Math.toDegrees(guia.rumbo);
         g.texto("Hacia el " + RUMBOS[Math.floorMod((int) Math.round(r / 45), 8)], 1224, 686, 17, false, 2, suave);
-        brujula(g, 916, 660);
+    }
+
+    private String radar() {
+        return (radarCerca[2] > 0 ? "Cámara a " : "Radar a ") + distancia(radarCerca[0]) + (radarCerca[1] > 0 ? " · máx. " + (int) radarCerca[1] : "");
+    }
+
+    /** Próximo giro, cuánto falta y a qué hora se llega. */
+    private void camino(Lienzo g, Navegador n, int tinta, int suave) {
+        Ruta.Maniobra m = n.proxima();
+        g.caja(884, 616, 74, 74, 16, 0xFF14171B);
+        giro(g, m, 921, 653, 52, mezcla(detalle, 0xFFFFFFFF, .2));
+        g.tecno(distancia(Math.max(0, m.s - n.s)), 1224, 610, 32, 2, tinta);
+        String que = m.tipo == Ruta.LLEGADA ? n.ruta.destino : m.nombre != null ? m.nombre : m.tipo == Ruta.ROTONDA ? "Salida " + m.salida : "";
+        g.texto(corto(g, que, 22, 250), 1224, 643, 22, true, 2, tinta);
+        if (radarCerca != null) g.texto(radar(), 1186, 678, 19, true, 2, tinta);
+        else {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.add(java.util.Calendar.SECOND, (int) n.segundos());
+            g.texto(String.format(java.util.Locale.ROOT, "%d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE)) + " · " + distancia(n.falta()), 1186, 678, 19, false, 2, suave);
+        }
+        // parlante: tocarlo silencia las indicaciones
+        float x = 1207, y = 678;
+        g.empezar();
+        g.mover(x - 9, y - 4); g.linea(x - 4, y - 4); g.linea(x + 2, y - 10); g.linea(x + 2, y + 10); g.linea(x - 4, y + 4); g.linea(x - 9, y + 4); g.cerrar();
+        g.pintar(tinta);
+        if (volumen == 0) {
+            g.raya(x + 7, y - 5, x + 16, y + 5, 2.6f, tinta);
+            g.raya(x + 16, y - 5, x + 7, y + 5, 2.6f, tinta);
+        } else for (int i = 0; i < volumen; i++) g.arco(x + 2, y, 6 + i * 5, 2.2f, -42, 84, tinta);
+    }
+
+    /** Flecha de la maniobra. */
+    static void giro(Lienzo g, Ruta.Maniobra m, float x, float y, float l, int c) {
+        float e = l / 48, w = 5.2f * e;
+        int d = m.tipo == Ruta.IZQUIERDA || m.tipo == Ruta.MANTENER_I ? -1 : 1;
+        switch (m.tipo) {
+            case Ruta.DERECHA: case Ruta.IZQUIERDA:
+                g.raya(x - d * 11 * e, y + 19 * e, x - d * 11 * e, y - 1 * e, w, c);
+                g.arco(x - d * 3 * e, y - 1 * e, 8 * e, w, d > 0 ? 180 : 270, 90, c);
+                g.raya(x - d * 3 * e, y - 9 * e, x + d * 14 * e, y - 9 * e, w, c);
+                punta(g, x + d * 21 * e, y - 9 * e, d, 0, 11 * e, c);
+                break;
+            case Ruta.MANTENER_D: case Ruta.MANTENER_I:
+                g.raya(x - d * 5 * e, y + 19 * e, x - d * 5 * e, y + 3 * e, w, c);
+                g.raya(x - d * 5 * e, y + 3 * e, x + d * 8 * e, y - 12 * e, w, c);
+                punta(g, x + d * 13 * e, y - 18 * e, d * .66f, -.75f, 11 * e, c);
+                break;
+            case Ruta.EN_U:
+                g.raya(x + 11 * e, y + 19 * e, x + 11 * e, y - 5 * e, w, c);
+                g.arco(x, y - 5 * e, 11 * e, w, 180, 180, c);
+                g.raya(x - 11 * e, y - 5 * e, x - 11 * e, y + 7 * e, w, c);
+                punta(g, x - 11 * e, y + 15 * e, 0, 1, 11 * e, c);
+                break;
+            case Ruta.ROTONDA:
+                g.arco(x, y - 2 * e, 17 * e, w * .8f, 0, 360, c);
+                g.tecno(String.valueOf(m.salida), x, y - 2 * e, 22 * e, 1, c);
+                break;
+            default:
+                // bandera
+                g.raya(x - 10 * e, y + 19 * e, x - 10 * e, y - 17 * e, w * .8f, c);
+                g.empezar();
+                g.mover(x - 9 * e, y - 18 * e); g.linea(x + 16 * e, y - 11 * e); g.linea(x - 9 * e, y - 2 * e); g.cerrar();
+                g.pintar(c);
+        }
+    }
+
+    private static void punta(Lienzo g, float x, float y, float dx, float dy, float l, int c) {
+        g.empezar();
+        g.mover(x, y);
+        g.linea(x - dx * l - dy * l * .85f, y - dy * l + dx * l * .85f);
+        g.linea(x - dx * l + dy * l * .85f, y - dy * l - dx * l * .85f);
+        g.cerrar();
+        g.pintar(c);
     }
 
     /** Brújula: la aguja de color marca siempre el norte. */
@@ -356,23 +462,6 @@ public final class Motor {
             g.pintar(i == 0 ? detalle : 0xFFC9CED4);
         }
         g.ovalo(x, y, 2.6f, 2.6f, 0xFF14171B);
-    }
-
-    private void cartelRadar(Lienzo g) {
-        boolean pasado = radarCerca[3] > 0;
-        int max = (int) radarCerca[1];
-        g.caja(956, 649, 270, 47, 14, pasado ? 0xFFB3231F : 0xFF14171B);
-        g.texto((radarCerca[2] > 0 ? "Cámara a " : "Radar a ") + distancia(radarCerca[0]), 1212, 672, 24, true, 2, 0xFFFFFFFF);
-        if (max == 0) {
-            Iconos.dibujar(g, Iconos.RADAR, "", 984, 672, 32, 0xFFFFFFFF);
-            return;
-        }
-        // cartel de máxima
-        g.ovalo(916, 664, 35, 35, 0x60000000);
-        g.ovalo(916, 661, 35, 35, 0xFFFFFFFF);
-        g.arco(916, 661, 30, 7, 0, 360, 0xFFD3281E);
-        g.tecno(String.valueOf(max), 916, 661, max > 99 ? 24 : 29, 1, 0xFF14171B);
-        Iconos.dibujar(g, Iconos.RADAR, "", 984, 672, 30, 0xFFFFFFFF);
     }
 
     static String distancia(double m) {
@@ -415,6 +504,8 @@ public final class Motor {
             g.pintar(capa == 0 ? huella : capa == 1 ? chica : grande);
         }
 
+        Navegador n = nav;
+        if (n != null) trazarCamino(g, n);
         if (!casas.isEmpty()) {
             if (relieve) {
                 g.empezar();
@@ -434,6 +525,38 @@ public final class Motor {
         nombres(g, cs, dt);
         if (alto < 420) manos(g, cs);
         for (Cartel k : puestos) g.textoGirado(k.n, k.px, k.py, k.ang, LETRA, tinte(0xFF33445A, 0xFFF0F3F7), tinte(0xFFF8FAFC, 0xFF161B21));
+    }
+
+    private void trazarCamino(Lienzo g, Navegador n) {
+        Ruta r = n.ruta;
+        double hasta = n.s + alto * 2.2 + 200;
+        int i0 = r.indice(Math.max(0, n.s - alto - 60)), i1 = Math.min(r.x.length - 1, r.indice(hasta) + 1);
+        for (int capa = 0; capa < 2; capa++) {
+            g.empezar();
+            double w = Math.max(3.4, 7 / escala) * (capa == 0 ? 1.45 : 1), ax = mx(r.x[i0]), ay = my(r.y[i0]);
+            for (int i = i0 + 1; i <= i1; i++) {
+                double bx = mx(r.x[i]), by = my(r.y[i]), l = Math.hypot(bx - ax, by - ay);
+                if (l > 0 && Math.min(Math.hypot(ax, ay), Math.hypot(bx, by)) - l < alto * 1.8 + 200) {
+                    double nx = (by - ay) / l * w, ny = -(bx - ax) / l * w;
+                    ver(ax - nx, ay - ny, 0); t[0] = sx; t[1] = sy;
+                    ver(bx - nx, by - ny, 0); t[2] = sx; t[3] = sy;
+                    ver(bx + nx, by + ny, 0); t[4] = sx; t[5] = sy;
+                    ver(ax + nx, ay + ny, 0); t[6] = sx; t[7] = sy;
+                    cuatro(g);
+                    redondel(g, bx, by, w);
+                }
+                ax = bx;
+                ay = by;
+            }
+            g.pintar(capa == 0 ? mezcla(detalle, 0xFF000000, .45) : detalle);
+        }
+        double[] f = r.punto(r.largo());
+        double x = mx(f[0]), y = my(f[1]);
+        if (Math.hypot(x, y) < alto * 2) {
+            ver(x, y, 0);
+            g.ovalo(sx, sy, 15, 11, 0xFF14171B);
+            g.ovalo(sx, sy, 10, 7, detalle);
+        }
     }
 
     private boolean visible(Mapa.Area a) {

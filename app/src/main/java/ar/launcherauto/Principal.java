@@ -45,6 +45,10 @@ import ar.launcherauto.motor.Guia;
 import ar.launcherauto.motor.Iconos;
 import ar.launcherauto.motor.Mapa;
 import ar.launcherauto.motor.Motor;
+import ar.launcherauto.motor.Paquete;
+import ar.launcherauto.motor.Buscador;
+import ar.launcherauto.motor.Ruta;
+import ar.launcherauto.radares.nucleo.Zona;
 import ar.launcherauto.motor.Sol;
 
 public final class Principal extends Activity implements LocationListener {
@@ -74,6 +78,8 @@ public final class Principal extends Activity implements LocationListener {
     private Actualizador actualizador;
     private Actualizador.Version nueva;
     private Temperatura temperatura;
+    private Navegacion navegacion;
+    private int segundos;
     private long ultimaLectura;
     private boolean pidiendo;
     private final Handler reloj = new Handler(Looper.getMainLooper());
@@ -104,7 +110,9 @@ public final class Principal extends Activity implements LocationListener {
             }
         }
         try {
-            mapa = new Mapa(archivo.abrir(), Executors.newSingleThreadExecutor());
+            Paquete p = new Paquete(archivo.abrir());
+            navegacion = Navegacion.de(this, p);
+            mapa = new Mapa(p.fino(), Executors.newSingleThreadExecutor());
         } catch (Exception e) {
             Log.w("Mapa", e);
             new AlertDialog.Builder(this).setTitle("Falta el mapa").setMessage("Hay que bajar la versión completa una vez. Pesa unos 124 MB.").setCancelable(false)
@@ -137,7 +145,8 @@ public final class Principal extends Activity implements LocationListener {
         pantalla.andar(true);
         reloj.post(cadaSegundo);
         musica.escuchar(true);
-        if (Radares.prendido(this) && permiso()) Radares.prender(this);
+        if (permiso()) Radares.revisar(this);
+        segundos = 0;
         escucharGps();
         // una mirada por día, sin molestar
         if (System.currentTimeMillis() - datos.getLong("buscada", 0) > 20 * 3600000L) reloj.postDelayed(() -> { if (motor.internet) buscarNueva(false, false); }, 8000);
@@ -212,6 +221,16 @@ Locale ar = new Locale("es", "AR");
         motor.fecha = new SimpleDateFormat("d 'de' MMM", ar).format(new Date()).replace(".", "");
         motor.temperatura = temperatura.actual();
         motor.radarCerca = Radares.elQueViene();
+        motor.volumen = Locutor.volumen(this);
+        motor.nav = navegacion.nav;
+        if (navegacion.simulando && navegacion.nav != null) {
+            double[] s = guia.simulado();
+            navegacion.mover(s[0], s[1], s[2], Double.NaN);
+        } else if (simulandoCamino && navegacion.nav == null) {
+            simulandoCamino = false;
+            guia.terminarSimulacion();
+        }
+        if (segundos++ % 300 == 2) DelTelefono.pedir(this);
         motor.hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
         boolean hay = ultimaLectura > 0 && SystemClock.elapsedRealtime() - ultimaLectura < 5000;
         motor.estado = guia.simula ? "Simulación" : !permiso() ? "Falta permiso de GPS" : !gps.isProviderEnabled(LocationManager.GPS_PROVIDER) ? "GPS apagado" : hay ? "GPS listo" : "Buscando GPS…";
@@ -258,6 +277,8 @@ Locale ar = new Locale("es", "AR");
     private void tocado(int i, boolean largo) {
         if (i == Motor.AJUSTES) { ajustes(); return; }
         if (i == Motor.RADARES) { cambiarRadares(); return; }
+        if (i == Motor.DESTINO) { destino(); return; }
+        if (i == Motor.SILENCIO) { silencio(); return; }
         if (i > Motor.AJUSTES) {
             if (i != Motor.CANCION) musica.tecla(i == Motor.ANTERIOR ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : i == Motor.PAUSA ? KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE : KeyEvent.KEYCODE_MEDIA_NEXT);
             else if (musica.permiso() || musica.haySpotify()) musica.abrir();
@@ -326,11 +347,100 @@ Locale ar = new Locale("es", "AR");
         motor.radares = Radares.prendido(this);
     }
 
+    // ---- a dónde vamos ----
+    private boolean simulandoCamino;
+
+    private void destino() {
+        if (navegacion.nav == null) { pedirDestino(); return; }
+        mostrar(new AlertDialog.Builder(this).setTitle("Vas a " + navegacion.nav.ruta.destino).setItems(new String[]{"Terminar el recorrido", "Volumen de las indicaciones", "Elegir otro destino"}, (d, w) -> {
+            if (w == 0) terminarCamino();
+            else if (w == 1) volumen();
+            else pedirDestino();
+        }));
+    }
+
+    private void pedirDestino() {
+        if (motor.aviso != null) return;
+        AlertDialog d = new Destinos(this, navegacion, datos, guia.x, guia.y, this::calcular).mostrar();
+        d.setOnDismissListener(x -> pantallaCompleta());
+    }
+
+    private void calcular(Buscador.Lugar l) {
+        motor.aviso = "Buscando el camino…";
+        navegacion.calcular(guia.x, guia.y, guia.vel > 5 ? guia.rumbo : Double.NaN, l.x, l.y, l.nombre, r -> {
+            motor.aviso = null;
+            if (isFinishing()) return;
+            if (r == null) {
+                mostrar(new AlertDialog.Builder(this).setTitle("No encontré un camino").setMessage("Probá con un punto cercano, como una esquina o la entrada de la ciudad.").setPositiveButton("Listo", null));
+                return;
+            }
+            int m = (int) Math.round(r.tiempo() / 60);
+            String t = (r.largo() < 1000 ? Math.round(r.largo() / 10) * 10 + " metros" : String.format(Locale.GERMANY, r.largo() < 20000 ? "%.1f km" : "%.0f km", r.largo() / 1000)) + ", unos " + (m >= 60 ? m / 60 + " h " + m % 60 + " min" : Math.max(1, m) + " minutos") + ".";
+            int q = enElCamino(r);
+            mostrar(new AlertDialog.Builder(this).setTitle(l.nombre).setMessage(t + (q == 0 ? "" : q == 1 ? "\nHay un radar o cámara en el camino." : "\nHay " + q + " radares o cámaras en el camino.")
+                    + "\n\nEl mapa no sabe de cortes ni de tránsito: mandan los carteles.")
+                    .setPositiveButton("Empezar", (d, w) -> empezar(r, l, false)).setNeutralButton("Simular", (d, w) -> empezar(r, l, true)).setNegativeButton("Cancelar", null));
+        });
+    }
+
+    private void empezar(Ruta r, Buscador.Lugar l, boolean simulado) {
+        if (guia.simula) guia.terminarSimulacion();
+        simulandoCamino = simulado;
+        if (simulado) {
+            guardarLugar();
+            guia.simularRuta(r);
+        } else {
+            new Destinos(this, navegacion, datos, guia.x, guia.y, null).anotarReciente(l);
+            if (!permiso()) escucharGps();
+        }
+        navegacion.empezar(r, l.x, l.y, simulado);
+        motor.nav = navegacion.nav;
+    }
+
+    private void terminarCamino() {
+        navegacion.terminar();
+        motor.nav = null;
+        if (simulandoCamino) guia.terminarSimulacion();
+        simulandoCamino = false;
+    }
+
+    /** Radares a menos de 35 metros del camino, contando como uno los que están juntos. */
+    private int enElCamino(Ruta r) {
+        List<Zona> si = new ArrayList<>();
+        for (Zona z : Radares.todos(this)) {
+            double x = (z.lon + 180) * Mapa.UNI, y = (z.lat + 90) * Mapa.UNI;
+            boolean junto = false;
+            for (Zona o : si) if (ar.launcherauto.radares.nucleo.Punto.distancia(o.lat, o.lon, z.lat, z.lon) < 150) { junto = true; break; }
+            if (!junto && r.cerca(x, y, 35)) si.add(z);
+        }
+        return si.size();
+    }
+
+    private void silencio() {
+        int v = Locutor.volumen(this);
+        datos.edit().putInt("volumen", v == 0 ? datos.getInt("volumenAntes", 2) : 0).putInt("volumenAntes", v == 0 ? 2 : v).apply();
+        motor.volumen = Locutor.volumen(this);
+        if (motor.volumen == 0) navegacion.callar();
+        Toast.makeText(this, motor.volumen == 0 ? "Indicaciones en silencio" : "Indicaciones con sonido", Toast.LENGTH_SHORT).show();
+    }
+
+    private void volumen() {
+        mostrar(new AlertDialog.Builder(this).setTitle("Volumen de las indicaciones").setSingleChoiceItems(new String[]{"En silencio", "Bajo", "Medio", "Alto"}, Locutor.volumen(this), (d, w) -> {
+            datos.edit().putInt("volumen", w).putInt("volumenAntes", w == 0 ? 2 : w).apply();
+            motor.volumen = w;
+            navegacion.probarVoz();
+        }).setPositiveButton("Listo", null));
+    }
+
+    /** Como launcher del estéreo, "atrás" no lo cierra. */
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() { if (musica == null || !musica.conPermiso) super.onBackPressed(); }
+
     // ---- ajustes ----
     private void ajustes() {
         String[] o = {"Color del auto", "Detalles y separadores", "Costuras", "Cuero", "Aluminio", "Mapa de día y de noche", "Distancia del mapa",
                 "Edificios en relieve: " + (motor.relieve ? "sí" : "no"), "Cambiar un botón", "Íconos de contorno: " + (datos.getBoolean("contorno", true) ? "sí" : "no"), "Elegir el ícono de un botón", "Conectar la música", guia.simula ? "Terminar la simulación" : "Simular un paseo",
-                nueva != null ? "Actualizar a la versión " + nueva.nombre : "Buscar actualización (tenés la " + Actualizador.actual(this) + ")", "Temperatura de afuera", "Acerca del mapa"};
+                nueva != null ? "Actualizar a la versión " + nueva.nombre : "Buscar actualización (tenés la " + Actualizador.actual(this) + ")", "Temperatura de afuera", "Volumen de las indicaciones", "Radares del teléfono", "Acerca del mapa"};
         mostrar(new AlertDialog.Builder(this).setTitle("Ajustes").setItems(o, (d, w) -> {
             switch (w) {
                 case 0: elegir("auto", "Color del auto", AUTOS, AUTO, 0); break;
@@ -357,8 +467,16 @@ Locale ar = new Locale("es", "AR");
                     mostrar(new AlertDialog.Builder(this).setTitle("Temperatura de afuera").setMessage((temperatura.actual() == null ? "El launcher todavía no la recibió. Suele llegar cuando cambia, con el auto en marcha. Si no aparece, mandale a Claude una foto de esto:\n\n"
                             : "Afuera hay " + temperatura.actual() + " grados.\n\n") + temperatura.detalle()).setPositiveButton("Listo", null));
                     break;
+                case 15: volumen(); break;
+                case 16:
+                    DelTelefono.pedir(this);
+                    int k = DelTelefono.cargar(this, new ArrayList<>(), new java.util.HashSet<>());
+                    long hace = (System.currentTimeMillis() - datos.getLong("telefonoCuando", 0)) / 60000;
+                    mostrar(new AlertDialog.Builder(this).setTitle("Radares del teléfono").setMessage(k < 0 ? "Todavía no llegaron. El estéreo tiene que usar el internet de tu teléfono, y la app Radares tiene que estar actualizada y con los avisos prendidos."
+                            : (k == 1 ? "Hay 1 radar marcado por vos." : "Hay " + k + " radares marcados por vos.") + " Se actualizaron hace " + (hace < 60 ? hace + " minutos." : hace / 60 + " horas.")).setPositiveButton("Listo", null));
+                    break;
                 default:
-                    mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles, edificios y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
+                    mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles, edificios, lugares y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nVoz: Piper, es_AR daniela.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
             }
         }));
     }
@@ -475,7 +593,8 @@ Locale ar = new Locale("es", "AR");
     }
 
     private void simular() {
-        if (guia.simula) guia.terminarSimulacion();
+        if (navegacion.nav != null) terminarCamino();
+        else if (guia.simula) guia.terminarSimulacion();
         else {
             guardarLugar();
             if (!guia.empezarSimulacion()) Toast.makeText(this, "No hay calles cerca para simular", Toast.LENGTH_LONG).show();

@@ -43,7 +43,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq osmium-tool
           pip install --break-system-packages osmium
           curl -fL --retry 3 -o ar.osm.pbf https://download.geofabrik.de/south-america/argentina-latest.osm.pbf
-          osmium tags-filter ar.osm.pbf w/highway wr/building leisure=park,garden,pitch,golf_course,swimming_pool landuse=grass,forest,cemetery,recreation_ground,village_green natural=water,wood waterway=riverbank -o calles.osm.pbf
+          osmium tags-filter ar.osm.pbf w/highway r/type=restriction nwr/place=city,town,village,hamlet,suburb,neighbourhood nwr/amenity=fuel,hospital,clinic,police,restaurant,fast_food,cafe,bar,bank,pharmacy,university,school,college,bus_station,theatre,cinema,place_of_worship,townhall,courthouse,marketplace,casino,events_venue nwr/tourism nwr/shop=supermarket,mall,car_repair,car,hardware,tyres nwr/leisure=stadium,sports_centre,track,water_park nwr/aeroway=aerodrome nwr/sport=karting,motor n/highway=motorway_junction,services,toll_booth wr/building leisure=park,garden,pitch,golf_course,swimming_pool landuse=grass,forest,cemetery,recreation_ground,village_green natural=water,wood waterway=riverbank -o calles.osm.pbf
           mkdir -p app/src/main/assets
           python3 herramientas/armar_mapa.py calles.osm.pbf app/src/main/assets/calles.bin
           rm ar.osm.pbf calles.osm.pbf
@@ -53,6 +53,36 @@ jobs:
         with:
           path: app/src/main/assets/calles.bin
           key: mapa-${{ hashFiles('herramientas/armar_mapa.py') }}
+      - name: Buscar las voces ya grabadas
+        id: voces
+        uses: actions/cache/restore@v4
+        with:
+          path: app/src/main/assets/voz
+          key: voces-${{ hashFiles('herramientas/voces.py') }}
+      - name: Grabar las indicaciones
+        if: steps.voces.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          pip install --break-system-packages -q piper-tts faster-whisper
+          mkdir -p /tmp/piper app/src/main/assets/voz
+          curl -fsSL --retry 3 https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_AR/daniela/high/MODEL_CARD | tee /tmp/piper/MODEL_CARD
+          (cd /tmp/piper && python3 -m piper.download_voices es_AR-daniela-high)
+          python3 herramientas/voces.py /tmp/piper/es_AR-daniela-high.onnx app/src/main/assets/voz
+          cp /tmp/piper/MODEL_CARD app/src/main/assets/voz/licencia.txt
+          python3 - <<'P' || true
+          import glob
+          from faster_whisper import WhisperModel
+          m = WhisperModel("small", compute_type="int8")
+          for f in sorted(glob.glob("app/src/main/assets/voz/*.ogg")):
+              s, i = m.transcribe(f, language="es")
+              print("VOZ", f.split("/")[-1], "%.1f s" % i.duration, " ".join(x.text for x in s))
+          P
+      - name: Guardar las voces
+        if: steps.voces.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/src/main/assets/voz
+          key: voces-${{ hashFiles('herramientas/voces.py') }}
       - name: Anotar la versión del mapa y traer la letra técnica
         run: |
           cd app/src/main/assets
@@ -65,9 +95,10 @@ jobs:
       - name: Probar el dibujo con calles reales
         run: |
           mkdir -p /tmp/clases /tmp/vista
-          javac -d /tmp/clases app/src/main/java/ar/launcherauto/motor/*.java herramientas/prueba/Prueba.java
+          javac -d /tmp/clases app/src/main/java/ar/launcherauto/motor/*.java herramientas/prueba/*.java
+          java -Xmx220m -cp /tmp/clases PruebaRutas app/src/main/assets/calles.bin | tee /tmp/vista/viajes.txt
           java -Djava.awt.headless=true -cp /tmp/clases Prueba app/src/main/assets/calles.bin /tmp/vista \
-            -33.7456 -61.9688 90 -33.7700 -61.9400 60 -34.6037 -58.3816 60 | tee /tmp/vista/recorrido.txt
+            -33.7456 -61.9688 75 -33.7700 -61.9400 60 -34.6037 -58.3816 60 | tee /tmp/vista/recorrido.txt
       - name: Armar el instalador
         run: |
           mkdir -p salida
@@ -105,6 +136,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v0.5.${{ github.run_number }}" salida/*.apk --target "${{ github.sha }}" \
-            --title "Launcher del auto 0.5.${{ github.run_number }}" \
+          gh release create "v0.6.${{ github.run_number }}" salida/*.apk --target "${{ github.sha }}" \
+            --title "Launcher del auto 0.6.${{ github.run_number }}" \
             --notes "Para el teléfono, bajá launcher-telefono.apk. Para la pantalla del auto, launcher-estereo.apk. Los 'sin mapa' son para el botón de actualizar. Calles: © colaboradores de OpenStreetMap, licencia ODbL. mapa:$(cut -d' ' -f1 app/src/main/assets/mapa.txt)"

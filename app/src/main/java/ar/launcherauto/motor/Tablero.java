@@ -220,9 +220,11 @@ final class Tablero {
         }
         // perilla de ajustes
         float ax = Motor.BOTON[6][0], ay = Motor.BOTON[6][1];
-        g.ovalo(Motor.RADAR_X, Motor.RADAR_Y + 3, 31, 31, 0x80000000);
-        disco(g, Motor.RADAR_X, Motor.RADAR_Y, 29, m.metal);
-        g.ovalo(Motor.RADAR_X, Motor.RADAR_Y, 24, 24, tono(m.metal, .96));
+        for (float x : new float[]{Motor.RADAR_X, Motor.IR_X}) {
+            g.ovalo(x, Motor.RADAR_Y + 3, 31, 31, 0x80000000);
+            disco(g, x, Motor.RADAR_Y, 29, m.metal);
+            g.ovalo(x, Motor.RADAR_Y, 24, 24, tono(m.metal, .96));
+        }
         g.ovalo(ax, ay + 3, 31, 31, 0x80000000);
         disco(g, ax, ay, 29, m.metal);
         g.ovalo(ax, ay, 24, 24, tono(m.metal, .96));

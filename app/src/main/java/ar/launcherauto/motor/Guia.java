@@ -18,6 +18,8 @@ public final class Guia {
 
     // simulación
     public boolean simula;
+    private Ruta sr;
+    private double sm;
     private Calle sc;
     private int si, sd = 1, cruces;
     private double st;
@@ -148,6 +150,7 @@ public final class Guia {
     public boolean empezarSimulacion() {
         double k = kx(), mejor = 1e9;
         sc = null;
+        sr = null;
         for (Calle t : mapa.cerca(x, y, 1500 / k, 1500 / KY)) {
             if (t.clase > 4 || t.nombre == null) continue;
             for (int i = 1; i < t.x.length; i++) {
@@ -166,7 +169,42 @@ public final class Guia {
         return true;
     }
 
-    public void terminarSimulacion() { simula = false; gVel = 0; edad = 99; }
+    /** Paseo de mentira por un camino calculado. */
+    public void simularRuta(Ruta r) {
+        sr = r;
+        sm = 0;
+        simula = true;
+        gVel = vel = 0;
+        double[] p = r.punto(0);
+        x = gx = p[0];
+        y = gy = p[1];
+        rumbo = gRumbo = p[2];
+        actual = null;
+    }
+
+    private void porRuta(double dt) {
+        int i = sr.indice(sm);
+        double obj = Math.max(20, (sr.metros[i + 1] - sr.metros[i]) / Math.max(.01, sr.segundos[i + 1] - sr.segundos[i]) * 3.6);
+        // afloja antes de cada maniobra y al llegar
+        for (Ruta.Maniobra m : sr.maniobras) {
+            double d = m.s - sm;
+            if (d > -12 && d < 400) obj = Math.min(obj, (m.tipo == Ruta.LLEGADA ? 6 : m.tipo == Ruta.MANTENER_D || m.tipo == Ruta.MANTENER_I ? 60 : 22) + Math.sqrt(Math.max(0, d)) * 7);
+        }
+        gVel += Math.max(-26 * dt, Math.min(9 * dt, obj - gVel));
+        sm = Math.min(sr.largo(), sm + gVel / 3.6 * dt);
+        if (sm >= sr.largo() - 1) gVel = 0;
+        double[] p = sr.punto(sm);
+        gx = p[0];
+        gy = p[1];
+        gRumbo = p[2];
+        gx -= Math.sin(gRumbo) * gVel / 3.6 * dt / kx();
+        gy -= Math.cos(gRumbo) * gVel / 3.6 * dt / KY;
+        edad = 0;
+    }
+
+    public double[] simulado() { return new double[]{gx, gy, gVel / 3.6}; }
+
+    public void terminarSimulacion() { sr = null; simula = false; gVel = 0; edad = 99; }
 
     private void ubicarEnSim() {
         int j = si + sd;
@@ -176,6 +214,7 @@ public final class Guia {
     }
 
     private void simular(double dt) {
+        if (sr != null) { porRuta(dt); return; }
         double obj = sc.clase == 0 ? 95 : sc.clase == 1 ? 75 : sc.clase <= 3 ? 52 : 36;
         gVel += Math.max(-14 * dt, Math.min(6 * dt, obj - gVel));
         double m = gVel / 3.6 * dt, k = kx();

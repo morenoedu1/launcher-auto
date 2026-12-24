@@ -39,7 +39,7 @@ python3 - <<'P' > /tmp/toques
 from PIL import Image
 w, h = Image.open('/tmp/vista/android-gps.png').size
 e = min(w / 1280, h / 720)
-for x, y in ((1222, 44), (1130, 329), (150, 606), (1142, 44)):
+for x, y in ((1222, 44), (1130, 329), (150, 606), (1142, 44), (1062, 44)):
     print(round((w - 1280 * e) / 2 + x * e), round((h - 720 * e) / 2 + y * e))
 P
 adb shell input tap $(sed -n 1p /tmp/toques); sleep 3
@@ -78,6 +78,23 @@ adb exec-out screencap -p > $V/android-sin-mapa.png
 adb shell uiautomator dump /sdcard/u.xml > /dev/null || true; ! adb shell cat /sdcard/u.xml | grep -q "Falta el mapa"
 adb shell input tap $(sed -n 1p /tmp/toques); sleep 2; adb shell input swipe 500 500 500 100 300; sleep 1
 toca 'Buscar act'; sleep 6; adb exec-out screencap -p > $V/android-actualizar.png
+adb shell input keyevent 4; sleep 1
+# los radares del teléfono: un servidor de mentira en el mismo equipo
+adb reverse tcp:47321 tcp:47321
+(cd /tmp && mkdir -p srv && echo '{"version":1,"radares":[{"id":"x1","lat":-33.70,"lon":-61.97,"tipo":"radar","limite":40,"rumbo":10}],"desactivados":["osm32382607"]}' > srv/radares.json && cd srv && timeout 200 python3 -m http.server 47321 > /dev/null 2>&1) &
+adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcherauto/.Principal; sleep 9
+adb logcat -d -s Radares | grep -q "llegaron los del teléfono"
+# un viaje, simulado
+adb shell input tap $(sed -n 5p /tmp/toques); sleep 3
+adb shell input tap 512 140; sleep 1; adb shell input text rosario; sleep 5
+adb exec-out screencap -p > $V/android-destinos.png
+adb shell input keyevent 111; sleep 1
+toca 'Rosario&'; sleep 6
+adb exec-out screencap -p > $V/android-camino.png
+toca '[Ss](?:imular|IMULAR)"'; sleep 25
+adb exec-out screencap -p > $V/android-viaje.png
+adb logcat -d -s Destino Indicaciones | tee $V/viaje.txt
+grep -q "empezamos" $V/viaje.txt; ! grep -q "No sonó" $V/viaje.txt
 adb logcat -d > /tmp/log.txt
 grep -E "AndroidRuntime|FATAL" /tmp/log.txt | tee $V/errores.txt || true
 adb shell pidof ar.launcherauto

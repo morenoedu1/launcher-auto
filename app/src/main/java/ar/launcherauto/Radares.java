@@ -26,7 +26,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,6 +47,8 @@ public final class Radares extends Service implements LocationListener {
     private Voz voz;
     private long movido;
     private boolean lento, alarma;
+    private int cargados = -1;
+    private long pedidos;
     private static double[] adelante;
     private static long cuando;
 
@@ -55,56 +59,90 @@ public final class Radares extends Service implements LocationListener {
 
     private static void anotar(Context c, boolean si) { c.getSharedPreferences("launcher", MODE_PRIVATE).edit().putBoolean("radares", si).apply(); }
 
-    /** Sólo con la app a la vista: Android no deja arrancar el GPS desde atrás. */
     static void prender(Context c) {
         anotar(c, true);
-        c.startForegroundService(new Intent(c, Radares.class));
+        revisar(c);
     }
 
     static void apagar(Context c) {
         anotar(c, false);
-        c.stopService(new Intent(c, Radares.class));
+        revisar(c);
+    }
+
+    /** Hace falta para los avisos de radares o para un recorrido. Arrancarlo, sólo con la app a la vista: Android no deja prender el GPS desde atrás. */
+    static void revisar(Context c) {
+        Intent i = new Intent(c, Radares.class);
+        if (prendido(c) || Navegacion.activa()) c.startForegroundService(i);
+        else c.stopService(i);
+    }
+
+    private Notification notificacion() {
+        PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, Principal.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent apagar = PendingIntent.getService(this, 1, new Intent(this, Radares.class).setAction(APAGAR), PendingIntent.FLAG_IMMUTABLE);
+        boolean r = prendido(this), n = Navegacion.activa();
+        return new Notification.Builder(this, CANAL).setSmallIcon(R.drawable.aviso).setContentTitle(r && n ? "Radares e indicaciones" : n ? "Indicaciones en marcha" : "Avisos de radares prendidos")
+                .setContentText("Suena por los parlantes").setContentIntent(abrir).setOngoing(true)
+                .addAction(new Notification.Action.Builder(null, "Apagar", apagar).build()).build();
     }
 
     @Override public void onCreate() {
         super.onCreate();
-        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CANAL, "Avisos de radares", NotificationManager.IMPORTANCE_LOW));
-        PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, Principal.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent apagar = PendingIntent.getService(this, 1, new Intent(this, Radares.class).setAction(APAGAR), PendingIntent.FLAG_IMMUTABLE);
-        startForeground(1, new Notification.Builder(this, CANAL).setSmallIcon(R.drawable.aviso).setContentTitle("Avisos de radares prendidos")
-                .setContentText("Te aviso por los parlantes").setContentIntent(abrir).setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Apagar", apagar).build()).build());
+        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CANAL, "Radares e indicaciones", NotificationManager.IMPORTANCE_LOW));
+        startForeground(1, notificacion());
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             stopSelf();
             return;
         }
-        avisador.zonas(leer());
-        voz = new Voz(this);
         gps = getSystemService(LocationManager.class);
         movido = SystemClock.elapsedRealtime();
         escuchar(false);
     }
 
+    private void preparar() {
+        if (gps == null) return;
+        if (!prendido(this)) {
+            if (voz != null) voz.cerrar();
+            voz = null;
+            adelante = null;
+            return;
+        }
+        if (voz == null) voz = new Voz(this);
+        if (cargados == DelTelefono.cambios) return;
+        cargados = DelTelefono.cambios;
+        List<Zona> l = todos(this);
+        Log.i("Radares", l.size() + " radares cargados");
+        avisador.zonas(l);
+    }
+
     @Override public int onStartCommand(Intent i, int f, int id) {
-        if (i != null && APAGAR.equals(i.getAction())) apagar(this);
+        startForeground(1, notificacion());
+        if (i != null && APAGAR.equals(i.getAction())) {
+            Navegacion n = Navegacion.actual();
+            if (n != null) n.terminar();
+            apagar(this);
+        }
+        preparar();
+        if (!prendido(this) && !Navegacion.activa()) stopSelf(); // Android lo revivió y ya no hace falta
         return START_STICKY;
     }
 
-    private List<Zona> leer() {
+    /** Primero los marcados en el teléfono, después los del mapa. */
+    static List<Zona> todos(Context c) {
         List<Zona> l = new ArrayList<>();
-        try (InputStream s = getAssets().open("radares.json")) {
+        Set<String> no = new HashSet<>();
+        DelTelefono.cargar(c, l, no);
+        try (InputStream s = c.getAssets().open("radares.json")) {
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] t = new byte[8192];
             for (int n; (n = s.read(t)) > 0; ) b.write(t, 0, n);
             JSONArray a = new JSONArray(new String(b.toByteArray(), StandardCharsets.UTF_8));
             for (int i = 0; i < a.length(); i++) {
                 JSONArray x = a.getJSONArray(i);
-                l.add(new Zona("osm" + i, x.getDouble(0), x.getDouble(1), Double.NaN, x.getInt(3), "camara".equals(x.getString(2))));
+                if (!no.contains("osm" + x.getLong(0))) l.add(new Zona("osm" + x.getLong(0), x.getDouble(1), x.getDouble(2), Double.NaN, x.getInt(4), "camara".equals(x.getString(3))));
             }
         } catch (IOException | JSONException e) {
             throw new IllegalStateException("radares.json viene mal en el instalador", e);
         }
-        Log.i("Radares", l.size() + " radares cargados");
         return l;
     }
 
@@ -125,6 +163,14 @@ public final class Radares extends Service implements LocationListener {
         if (lento != ahora - movido > PARADA) escuchar(!lento);
         // hay equipos que informan rumbo cero cuando no lo saben
         double rumbo = l.hasBearing() && l.getBearing() != 0 ? l.getBearing() : Double.NaN;
+        Navegacion n = Navegacion.actual();
+        if (n != null) n.gps(l);
+        if (ahora - pedidos > 300000) {
+            pedidos = ahora;
+            DelTelefono.pedir(this);
+        }
+        if (voz == null) return;
+        preparar();
         String t = avisador.mover(new Punto(l.getLatitude(), l.getLongitude(), l.getSpeed(), rumbo, l.getElapsedRealtimeNanos() / 1000000));
         if (t != null) {
             Log.i("Radares", "aviso: " + t);

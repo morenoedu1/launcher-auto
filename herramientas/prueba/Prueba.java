@@ -86,7 +86,9 @@ public class Prueba implements Lienzo {
 
     public static void main(String[] a) throws Exception {
         RandomAccessFile r = new RandomAccessFile(a[0], "r");
-        Mapa m = new Mapa((pos, b) -> { r.seek(pos); r.readFully(b); }, null);
+        Paquete paq = new Paquete((pos, b) -> { r.seek(pos); r.readFully(b); });
+        Mapa m = new Mapa(paq.fino(), null);
+        Red red = new Red(paq);
         String dir = a[1];
         File ft = new File("app/src/main/assets/tecno.ttf");
         if (ft.exists()) tecno = Font.createFont(Font.TRUETYPE_FONT, ft);
@@ -95,6 +97,11 @@ public class Prueba implements Lienzo {
             u.ubicar(Double.parseDouble(a[c]), Double.parseDouble(a[c + 1]));
             if (!u.empezarSimulacion()) throw new Exception("no hay calles en " + a[c] + "," + a[c + 1]);
             Motor o = new Motor(m, u);
+            Navegador nav = null;
+            if (c / 3 % 3 != 1) {
+                Ruta ru = red.buscar(u.x, u.y, Double.NaN, u.x + (c / 3 % 3 == 0 ? 6000 : 60000), u.y + (c / 3 % 3 == 0 ? 4000 : 60000));
+                if (ru != null) { ru.destino = "Destino de prueba"; nav = new Navegador(ru); u.simularRuta(ru); o.nav = nav; }
+            }
             o.nombres = new String[]{"Radio", "YouTube", "Spotify", "Maps", "Aplicaciones del sistema", null};
             int tema = c / 3 % 3;
             conTapa = tema != 1;
@@ -117,6 +124,7 @@ public class Prueba implements Lienzo {
             long t0 = System.nanoTime();
             for (int i = 1; i <= cuadros; i++) {
                 u.avanzar(1 / 30.);
+                if (nav != null && i % 30 == 0) { double[] z = u.simulado(); java.util.List<String> voz = nav.mover(z[0], z[1], z[2]); if (!voz.isEmpty()) rec.append("\n    " + Math.round(nav.s) + " m: " + voz); if (nav.perdido) throw new Exception("se perdió en " + nav.s); }
                 Graphics2D g = im.createGraphics();
                 Prueba l = new Prueba(g);
                 if (i % 3 == 0 || i == cuadros) { g.drawImage(base, 0, 0, null); o.cuadro(l, i % 3 == 0 ? .1 : .033); }

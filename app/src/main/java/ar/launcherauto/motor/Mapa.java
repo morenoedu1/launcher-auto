@@ -16,7 +16,7 @@ import java.util.zip.Inflater;
 /** Lee las calles guardadas en el equipo. No usa internet. */
 public final class Mapa {
     public static final double UNI = 200000;
-    static final int LADO = 4000, COLS = 18000;
+    final int LADO, COLS;
 
     /** Edificio, plaza o agua, con los puntos en sentido antihorario. */
     public static final class Area {
@@ -49,13 +49,15 @@ public final class Mapa {
     public Mapa(Fuente f, ExecutorService h) throws IOException {
         fuente = f;
         hilo = h;
-        byte[] c = new byte[8];
+        byte[] c = new byte[12];
         f.leer(0, c);
         ByteBuffer b = ByteBuffer.wrap(c);
-        if (b.getInt() != 0x4C414D32) throw new IOException("El archivo del mapa no es válido");
+        if (b.getInt() != 0x4C414D33) throw new IOException("El archivo del mapa no es válido");
+        LADO = b.getInt();
+        COLS = (int) (360 * UNI) / LADO;
         int n = b.getInt();
         byte[] t = new byte[n * 12];
-        f.leer(8, t);
+        f.leer(12, t);
         java.nio.IntBuffer i = ByteBuffer.wrap(t).asIntBuffer();
         claves = new int[n];
         pos = new int[n];
@@ -109,7 +111,7 @@ public final class Mapa {
             if (i >= 0) {
                 byte[] z = new byte[largos[i]];
                 fuente.leer(pos[i] & 0xffffffffL, z);
-                r = decodificar(z, clave);
+                r = decodificar(z, clave, false);
             }
         } catch (Exception e) {
             r = NADA; // un cuadro dañado no tiene que cerrar la app
@@ -121,7 +123,20 @@ public final class Mapa {
         return r;
     }
 
-    private static Cuadro decodificar(byte[] z, int clave) throws Exception {
+    /** Las calles de un cuadro, sin guardarlas ni leer los edificios. Para buscar caminos. */
+    Calle[] calles(int clave) throws IOException {
+        int i = Arrays.binarySearch(claves, clave);
+        if (i < 0) return new Calle[0];
+        byte[] z = new byte[largos[i]];
+        fuente.leer(pos[i] & 0xffffffffL, z);
+        try {
+            return decodificar(z, clave, true).calles;
+        } catch (Exception e) {
+            return new Calle[0];
+        }
+    }
+
+    private Cuadro decodificar(byte[] z, int clave, boolean soloCalles) throws Exception {
         Inflater f = new Inflater();
         f.setInput(z);
         byte[] b = new byte[Math.max(1024, z.length * 4)];
@@ -146,6 +161,9 @@ public final class Mapa {
             int q = b[p[0]++];
             c.clase = q & 7;
             c.manoUnica = (q & 8) != 0;
+            c.sinAuto = (q & 16) != 0;
+            c.rotonda = (q & 32) != 0;
+            c.tierra = (q & 64) != 0;
             int k = varint(b, p);
             c.nombre = k == 0 ? null : nom[k - 1];
             int m = varint(b, p);
@@ -163,6 +181,11 @@ public final class Mapa {
                 c.y0 = Math.min(c.y0, y);
                 c.y1 = Math.max(c.y1, y);
             }
+        }
+        if (soloCalles) {
+            Cuadro s = new Cuadro();
+            s.calles = r;
+            return s;
         }
         Area[] z2 = new Area[varint(b, p)];
         for (int i = 0; i < z2.length; i++) {

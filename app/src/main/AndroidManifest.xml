@@ -25,6 +25,7 @@
         android:allowBackup="true"
         android:icon="@drawable/logo"
         android:label="Launcher del auto"
+        android:largeHeap="true"
         android:theme="@style/Tema">
         <activity
             android:name=".Principal"
