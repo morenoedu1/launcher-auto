@@ -37,11 +37,13 @@ jobs:
           profile: pixel_4
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash herramientas/en_android.sh
-      - uses: actions/upload-artifact@v4
+      - name: Guardar las capturas en la rama
         if: always()
-        with:
-          name: vista
-          path: /tmp/vista
+        run: |
+          mkdir -p capturas && cp /tmp/vista/*.png /tmp/vista/radares.json capturas/
+          git add capturas
+          git -c user.name=pruebas -c user.email=pruebas@users.noreply.github.com commit -qm "Capturas de prueba" || exit 0
+          git push -q origin HEAD:radares-telefono
       - name: Subir la versión
         env:
           GH_TOKEN: ${{ github.token }}
