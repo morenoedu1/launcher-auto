@@ -71,7 +71,8 @@ final class Voz {
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(t::release, 1000);
         } else {
             audio.requestAudioFocus(foco);
-            tts.speak(texto, TextToSpeech.QUEUE_ADD, null, "aviso");
+            // El aviso nuevo corta al anterior: el más cercano es el que importa.
+            tts.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "aviso");
         }
     }
 

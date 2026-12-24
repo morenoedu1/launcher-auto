@@ -6,11 +6,13 @@ import java.util.List;
 /** Decide cuándo hablar y qué decir. Sin Android, para probarlo en una PC y usarlo también en el launcher. */
 public final class Avisador {
     private static final double VEL_MINIMA = 4;
-    /** Con cuánta anticipación avisa, según lo rápido que vaya. */
-    private static final double SEGUNDOS = 20, CERCA_MIN = 250, CERCA_MAX = 900;
+    /** A cuántos metros habla. */
+    private static final int[] FASES = {500, 200, 50};
+    /** Empieza a hablar este rato antes, para que la frase llegue a tiempo. */
+    private static final double ANTICIPO = 1;
     /** Se puede volver a avisar recién cuando quedó así de lejos. */
     private static final double REARME = 1500;
-    /** Radares tan juntos se avisan una sola vez por pasada. */
+    /** Radares tan juntos se avisan como uno solo. */
     private static final double JUNTOS = 150;
 
     private List<Zona> zonas = new ArrayList<>();
@@ -20,9 +22,8 @@ public final class Avisador {
     public void zonas(List<Zona> nuevas) {
         for (Zona n : nuevas) {
             for (Zona v : zonas) {
-                if (v.avisado && Punto.distancia(n.lat, n.lon, v.lat, v.lon) < JUNTOS) {
-                    n.avisado = true;
-                    n.apurado = v.apurado;
+                if (v.fase > n.fase && Punto.distancia(n.lat, n.lon, v.lat, v.lon) < JUNTOS) {
+                    n.fase = v.fase;
                     n.dicho = v.dicho;
                 }
             }
@@ -34,51 +35,59 @@ public final class Avisador {
     public String mover(Punto p) {
         p = completar(p);
         for (Zona z : zonas) {
-            if (z.avisado && Punto.distancia(p.lat, p.lon, z.lat, z.lon) > REARME) z.avisado = z.apurado = false;
+            if (z.fase > 0 && Punto.distancia(p.lat, p.lon, z.lat, z.lon) > REARME) z.fase = 0;
         }
         if (p.vel < VEL_MINIMA || Double.isNaN(p.rumbo)) return null;
 
-        double alcance = Math.max(CERCA_MIN, Math.min(CERCA_MAX, p.vel * SEGUNDOS));
         Zona mejor = null;
-        double dMejor = alcance;
+        double dMejor = Double.MAX_VALUE;
         for (Zona z : zonas) {
-            if (z.avisado) continue;
             double d = Punto.distancia(p.lat, p.lon, z.lat, z.lon);
-            if (d < dMejor && adelante(p, z, d)) {
+            if (d < dMejor && fase(d, p.vel) > z.fase && adelante(p, z, d)) {
                 mejor = z;
                 dMejor = d;
             }
         }
-        if (mejor != null) {
-            int limite = mejor.limite;
-            boolean camara = mejor.camara, propia = true;
+        if (mejor == null) return null;
+
+        boolean primero = mejor.fase == 0, camara = mejor.camara;
+        int fase = fase(dMejor, p.vel), limite = primero ? mejor.limite : mejor.dicho;
+        if (primero) {
             for (Zona z : zonas) {
-                if (Punto.distancia(mejor.lat, mejor.lon, z.lat, z.lon) >= JUNTOS) continue;
-                z.avisado = true;
-                if (propia && z.limite > 0 && mismoLado(p, z)) {
+                if (juntas(mejor, z) && z.limite > 0 && mismoLado(p, z)) {
                     limite = z.limite;
                     camara = z.camara;
-                    propia = false;
+                    break;
                 }
             }
-            for (Zona z : zonas) {
-                if (Punto.distancia(mejor.lat, mejor.lon, z.lat, z.lon) < JUNTOS) z.dicho = limite;
-            }
-            return (camara ? "Cámara a " : "Radar a ") + redondear(dMejor) + " metros."
-                    + (limite > 0 ? " Máxima " + limite + "." : "");
         }
-
         for (Zona z : zonas) {
-            if (!z.avisado || z.apurado || z.dicho == 0 || p.vel * 3.6 < z.dicho + 4) continue;
-            double d = Punto.distancia(p.lat, p.lon, z.lat, z.lon);
-            if (d < Math.max(120, p.vel * 8) && adelante(p, z, d)) {
-                for (Zona o : zonas) {
-                    if (Punto.distancia(z.lat, z.lon, o.lat, o.lon) < JUNTOS) o.apurado = true;
-                }
-                return "Bajá la velocidad. Máxima " + z.dicho + ".";
-            }
+            if (!juntas(mejor, z)) continue;
+            z.fase = Math.max(z.fase, fase);
+            z.dicho = limite;
         }
-        return null;
+        String donde = (camara ? "Cámara a " : "Radar a ") + metros(dMejor, fase) + " metros.";
+        if (primero && limite > 0) donde += " Máxima " + limite + ".";
+        if (limite == 0 || p.vel * 3.6 < limite + 2) return donde;
+        // Encima del radar lo urgente va primero.
+        return fase == FASES.length ? "Bajá la velocidad. " + donde : donde + " Bajá la velocidad.";
+    }
+
+    /** 0 si está lejos, y 1, 2 o 3 a medida que se acerca. */
+    private static int fase(double d, double vel) {
+        int f = 0;
+        while (f < FASES.length && d - vel * ANTICIPO <= FASES[f]) f++;
+        return f;
+    }
+
+    /** Si aparece a mitad de camino, por ejemplo al doblar, dice lo que falta de verdad. */
+    private static long metros(double d, int fase) {
+        int f = FASES[fase - 1];
+        return f - d > 75 ? Math.max(50, Math.round(d / 50) * 50) : f;
+    }
+
+    private static boolean juntas(Zona a, Zona b) {
+        return Punto.distancia(a.lat, a.lon, b.lat, b.lon) < JUNTOS;
     }
 
     /** Si el GPS no dio velocidad o rumbo, los saca de la posición anterior. */
@@ -106,9 +115,5 @@ public final class Avisador {
     static double diferencia(double a, double b) {
         double d = Math.abs(a - b) % 360;
         return d > 180 ? 360 - d : d;
-    }
-
-    private static long redondear(double d) {
-        return Math.max(50, Math.round(d / 50) * 50);
     }
 }

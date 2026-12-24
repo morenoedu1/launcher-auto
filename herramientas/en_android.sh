@@ -73,8 +73,12 @@ P
 adb shell cmd statusbar expand-notifications; sleep 2; adb exec-out screencap -p > $S/9-notificacion.png
 adb shell cmd statusbar collapse; sleep 1
 adb logcat -d -s Radares | tee $S/avisos.txt
-[ "$(grep -c 'aviso: Radar a' $S/avisos.txt)" = 1 ]
-[ "$(grep -c 'aviso: Bajá la velocidad. Máxima 60' $S/avisos.txt)" = 1 ]
+sed -n 's/.*aviso: //p' $S/avisos.txt > $S/dicho.txt
+diff - $S/dicho.txt <<'P'
+Radar a 500 metros. Máxima 60. Bajá la velocidad.
+Radar a 200 metros. Bajá la velocidad.
+Bajá la velocidad. Radar a 50 metros.
+P
 adb shell am start -W -n $APP/.Lista; sleep 2; tocar "Avisos por voz"; sleep 2
 anda() { adb shell dumpsys activity services $APP | grep -q "ServiceRecord.*Avisos"; }
 if anda; then echo "No se apagó"; exit 1; fi
