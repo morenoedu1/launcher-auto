@@ -27,7 +27,7 @@ import java.util.List;
  */
 final class Pregunta {
     static final String SIGUE = "sigue", NO_ESTA = "no_esta";
-    private static final String CANAL = "preguntas";
+    private static final String CANAL = "preguntas", CANAL_MUDO = "preguntas_mudas";
     private static final int CONTESTAR = 20000, DESHACER = 7000;
 
     private final Service servicio;
@@ -48,6 +48,10 @@ final class Pregunta {
         ventanas = s.getSystemService(WindowManager.class);
         notificaciones = s.getSystemService(NotificationManager.class);
         notificaciones.createNotificationChannel(new NotificationChannel(CANAL, "¿Sigue ahí el radar?", NotificationManager.IMPORTANCE_HIGH));
+        NotificationChannel mudo = new NotificationChannel(CANAL_MUDO, "¿Sigue ahí el radar? (sin sonido)", NotificationManager.IMPORTANCE_HIGH);
+        mudo.setSound(null, null);
+        mudo.enableVibration(false);
+        notificaciones.createNotificationChannel(mudo);
     }
 
     void hacer(List<String> cuales, boolean camara, int limite) {
@@ -63,7 +67,7 @@ final class Pregunta {
                     Vistas.boton(tema, "Sí, sigue", 22, false, () -> contestar(true)),
                     Vistas.boton(tema, "Ya no está", 22, true, () -> contestar(false)));
         } else {
-            notificaciones.notify(3, new Notification.Builder(servicio, CANAL).setSmallIcon(R.drawable.aviso)
+            notificaciones.notify(3, new Notification.Builder(servicio, Avisos.callado(servicio) ? CANAL_MUDO : CANAL).setSmallIcon(R.drawable.aviso)
                     .setContentTitle(titulo).setContentText(detalle).setTimeoutAfter(CONTESTAR).setAutoCancel(true)
                     .addAction(accion("Sí, sigue", SIGUE, 2)).addAction(accion("Ya no está", NO_ESTA, 3)).build());
         }

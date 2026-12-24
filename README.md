@@ -11,6 +11,13 @@ App chica para marcar radares desde un widget. Va en esta rama, separada del lau
 
 `assets/osm.json` trae los radares de OpenStreetMap (© colaboradores, ODbL). Para actualizarlos: cambiar algo en `herramientas/osm`, que los baja a `datos-osm`, y correr `para_la_app.py`.
 
+## Para el launcher
+
+Con los avisos prendidos, el teléfono escucha en el puerto 47321 (`nucleo/Servidor.java`), sólo para la red local y sólo lectura.
+`GET /radares.json` devuelve el formato de abajo más `"desactivados"`: los id que hay que ignorar, propios y `"osm..."`
+(el número es el nodo de OpenStreetMap, el primer dato de cada fila de `assets/osm.json`). Otra ruta da 404.
+Un pedido respondido calla al teléfono 11 minutos: el launcher tiene que pedir sólo mientras sus propios avisos estén prendidos.
+
 Formato: `{"version":1,"radares":[{id, lat, lon, tipo, sentido, rumboMarcado, rumbo, limite, creado}]}`.
 `rumbo` es hacia dónde van los autos controlados (0 = norte); si falta, vale para los dos lados.
 `tipo`: `radar`, `camara` o `pendiente`. Falta: subirlos a la nube para que los lea el launcher.

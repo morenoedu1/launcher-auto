@@ -10,16 +10,20 @@ import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 /** Habla bajando un momento la música. Si el teléfono no tiene voz en español, hace un pitido. */
 final class Voz {
+    private final BooleanSupplier callado;
     private final AudioManager audio;
     private final AudioFocusRequest foco;
     private final TextToSpeech tts;
     private boolean lista, sinVoz;
     private String pendiente = "Avisos de radares prendidos.";
 
-    Voz(Context c) {
+    /** callado se consulta cada vez, justo antes de sonar. */
+    Voz(Context c, BooleanSupplier callado) {
+        this.callado = callado;
         audio = c.getSystemService(AudioManager.class);
         AudioAttributes como = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -65,6 +69,8 @@ final class Voz {
     void decir(String texto) {
         if (!lista) {
             pendiente = texto;
+        } else if (callado.getAsBoolean()) {
+            Log.i("Radares", "callado: " + texto);
         } else if (sinVoz) {
             ToneGenerator t = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
             t.startTone(ToneGenerator.TONE_PROP_BEEP2, 600);

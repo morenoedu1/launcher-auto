@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** Qué radares desactivaste y cuáles confirmaste, tanto propios como de Internet. */
@@ -47,6 +48,14 @@ final class Estados {
         for (String id : ids) e.remove("no:" + id).remove("visto:" + id);
         e.apply();
         cambios++;
+    }
+
+    /** Propios y de Internet ("osm..."). */
+    List<String> idsDesactivados() {
+        List<String> l = new ArrayList<>();
+        for (String clave : datos.getAll().keySet()) if (clave.startsWith("no:")) l.add(clave.substring(3));
+        Collections.sort(l);
+        return l;
     }
 
     List<Radar> desactivados(List<Radar> lista) {

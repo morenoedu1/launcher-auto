@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Los radares guardados en el teléfono. Se usa sólo desde el hilo principal. */
+/** Los radares guardados en el teléfono. El candado es de la clase porque el servidor lee desde otro hilo. */
 final class Almacen {
     private final AtomicFile archivo;
 
@@ -23,6 +23,12 @@ final class Almacen {
     }
 
     List<Radar> todos() throws IOException, JSONException {
+        synchronized (Almacen.class) {
+            return leer();
+        }
+    }
+
+    private List<Radar> leer() throws IOException, JSONException {
         List<Radar> lista = new ArrayList<>();
         if (!archivo.getBaseFile().exists()) return lista;
         JSONArray a = new JSONObject(new String(archivo.readFully(), StandardCharsets.UTF_8)).getJSONArray("radares");
@@ -42,28 +48,41 @@ final class Almacen {
 
     /** Agrega el radar, o reemplaza al que tenga el mismo id. */
     void guardar(Radar nuevo) throws IOException, JSONException {
-        List<Radar> lista = todos();
-        for (int i = 0; i < lista.size(); i++) {
-            if (lista.get(i).id.equals(nuevo.id)) {
-                lista.set(i, nuevo);
-                escribir(lista);
-                return;
+        synchronized (Almacen.class) {
+            List<Radar> lista = leer();
+            for (int i = 0; i < lista.size(); i++) {
+                if (lista.get(i).id.equals(nuevo.id)) {
+                    lista.set(i, nuevo);
+                    escribir(lista);
+                    return;
+                }
             }
+            lista.add(nuevo);
+            escribir(lista);
         }
-        lista.add(nuevo);
-        escribir(lista);
     }
 
     void borrar(String id) throws IOException, JSONException {
-        List<Radar> lista = todos();
-        lista.removeIf(r -> r.id.equals(id));
-        escribir(lista);
+        synchronized (Almacen.class) {
+            List<Radar> lista = leer();
+            lista.removeIf(r -> r.id.equals(id));
+            escribir(lista);
+        }
     }
 
     static String texto(List<Radar> lista) throws JSONException {
+        return json(lista).toString(1);
+    }
+
+    /** Lo mismo que se guarda, más los id de los desactivados. Es lo que lee el launcher. */
+    String paraElLauncher(Estados estados) throws IOException, JSONException {
+        return json(todos()).put("desactivados", new JSONArray(estados.idsDesactivados())).toString();
+    }
+
+    private static JSONObject json(List<Radar> lista) throws JSONException {
         JSONArray a = new JSONArray();
         for (Radar r : lista) a.put(r.aJson());
-        return new JSONObject().put("version", 1).put("radares", a).toString(1);
+        return new JSONObject().put("version", 1).put("radares", a);
     }
 
     private void escribir(List<Radar> lista) throws IOException, JSONException {

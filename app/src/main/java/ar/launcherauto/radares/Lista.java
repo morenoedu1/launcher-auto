@@ -133,6 +133,19 @@ public class Lista extends Activity {
         });
         agregar(c, s, 64);
         if (!prendido) return;
+        Switch m = new Switch(this);
+        m.setText("Callarse si avisa el estéreo");
+        m.setTextSize(17);
+        m.setTextColor(Vistas.BLANCO);
+        m.setChecked(Avisos.seCalla(this));
+        m.setOnCheckedChangeListener((b, si) -> {
+            Avisos.callarse(this, si);
+            mostrar();
+        });
+        agregar(c, m, 56);
+        if (Avisos.callado(this)) {
+            agregar(c, Vistas.texto(this, "Ahora está avisando el estéreo: el teléfono no suena.", 15, Vistas.SUAVE), 0);
+        }
         if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) {
             agregar(c, Vistas.boton(this, "Para que no se corte: permitir uso de batería", 15, false,
                     () -> startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,

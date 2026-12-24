@@ -26,6 +26,7 @@ jobs:
           javac -d /tmp/clases app/src/main/java/ar/launcherauto/radares/nucleo/*.java herramientas/Prueba*.java
           java -cp /tmp/clases PruebaPunto
           java -cp /tmp/clases PruebaAvisador
+          java -cp /tmp/clases ar.launcherauto.radares.nucleo.PruebaServidor
       - run: gradle --no-daemon assembleRelease
       - name: Permitir el teléfono virtual
         run: |
@@ -42,7 +43,7 @@ jobs:
       - name: Guardar las capturas en la rama
         if: always()
         run: |
-          mkdir -p capturas && (cp /tmp/vista/*.png /tmp/vista/radares.json /tmp/vista/avisos.txt capturas/ || true)
+          mkdir -p capturas && (cp /tmp/vista/*.png /tmp/vista/radares.json /tmp/vista/avisos.txt /tmp/vista/callado.txt capturas/ || true)
           git add capturas
           git -c user.name=pruebas -c user.email=pruebas@users.noreply.github.com commit -qm "Capturas de prueba" || exit 0
           git push -q origin HEAD:radares-telefono

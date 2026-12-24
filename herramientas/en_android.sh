@@ -98,9 +98,44 @@ viaje
 if adb logcat -d -s Radares | tee -a $S/avisos.txt | grep 'aviso:'; then echo "Avisó uno desactivado"; exit 1; fi
 adb shell am start -W -n $APP/.Lista; sleep 2
 adb shell input swipe 540 1700 540 500; sleep 2; adb exec-out screencap -p > $S/13-lista.png
+adb shell input swipe 540 500 540 2000; sleep 1; adb shell input swipe 540 500 540 2000; sleep 1
+# El launcher pide los radares. El de Venado quedó desactivado, y acá marqué dos propios.
+adb forward tcp:47321 tcp:47321
+URL=http://127.0.0.1:47321
+adb shell cat /data/data/$APP/files/radares.json > $S/guardado.json
+curl -sS -m 10 -o $S/servido.json -w '%{http_code}' $URL/radares.json | grep -qx 200
+python3 - $S/guardado.json $S/servido.json <<'P'
+import json,sys
+g,s=(json.load(open(x)) for x in sys.argv[1:])
+d=s.pop("desactivados")
+assert s==g and len(g["radares"])==2, (g,s)
+assert len(d)==1 and d[0].startswith("osm"), d
+P
+curl -sS -m 10 -o /dev/null -w '%{http_code}' $URL/otra | grep -qx 404
+# Vuelvo a activar el de Venado y paso: ahora no tiene que sonar.
+adb shell am force-stop $APP
+adb shell rm /data/data/$APP/shared_prefs/estados.xml
+adb shell am start -W -n $APP/.Lista; sleep 4
+curl -sS -m 10 $URL/radares.json | grep -q '"desactivados":\[\]'
+adb shell input keyevent HOME; sleep 1; adb shell am start -W -n $APP/.Lista; sleep 2
+adb exec-out screencap -p > $S/14-callado.png
+adb shell input keyevent HOME
+viaje
+adb logcat -d -s Radares > $S/callado.txt; cat $S/callado.txt
+[ "$(grep -c ' callado: .*50 metros\|callado: .*00 metros' $S/callado.txt)" = 3 ]
+# Con el ajuste apagado, suena aunque el estéreo haya pedido.
+adb shell am start -W -n $APP/.Lista; sleep 2; tocar "Callarse si"
+adb shell input keyevent HOME; sleep 20
+curl -sS -m 10 -o /dev/null $URL/radares.json
+viaje
+adb logcat -d -s Radares > $S/suena.txt; cat $S/suena.txt
+[ "$(grep -c ' aviso: ' $S/suena.txt)" = 3 ]
+if grep 'callado:' $S/suena.txt; then echo "Se calló con el ajuste apagado"; exit 1; fi
+adb shell am start -W -n $APP/.Lista; sleep 2
 adb shell input swipe 540 500 540 2000; sleep 1; tocar "Avisos por voz"; sleep 2
 anda() { adb shell dumpsys activity services $APP | grep -q "ServiceRecord.*Avisos"; }
 if anda; then echo "No se apagó"; exit 1; fi
+if curl -sS -m 5 -o /dev/null $URL/radares.json; then echo "El servidor siguió prendido"; exit 1; fi
 # Con el permiso "todo el tiempo", después de actualizar la app se prende sola.
 tocar "Avisos por voz"; anda
 adb shell pm grant $APP android.permission.ACCESS_BACKGROUND_LOCATION

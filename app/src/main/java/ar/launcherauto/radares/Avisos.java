@@ -33,17 +33,23 @@ import java.util.List;
 
 import ar.launcherauto.radares.nucleo.Avisador;
 import ar.launcherauto.radares.nucleo.Punto;
+import ar.launcherauto.radares.nucleo.Servidor;
 import ar.launcherauto.radares.nucleo.Zona;
 
 /**
  * Sigue el GPS en segundo plano y avisa por voz.
  * Si el teléfono queda quieto apaga el GPS, y lo vuelve a prender cuando el sensor siente movimiento.
+ * Mientras está prendido le pasa los radares al launcher del estéreo, y se calla si avisa él.
  */
 public class Avisos extends Service implements LocationListener {
     private static final String APAGAR = "apagar", CANAL = "avisos";
     /** Sin andar a más de VIAJE m/s durante este rato, se considera estacionado. */
     private static final long PARADA = 4 * 60000, TANTEO = 90000;
     private static final double VIAJE = 4;
+    /** El launcher pide cada 5 minutos: así puede fallar un pedido sin que suenen los dos. */
+    private static final long SILENCIO = 11 * 60000;
+    /** Cuándo pidió los radares por última vez, o -1. */
+    private static volatile long ultimoPedido = -1;
 
     private final Handler reloj = new Handler(Looper.getMainLooper());
     private final Avisador avisador = new Avisador();
@@ -60,6 +66,8 @@ public class Avisos extends Service implements LocationListener {
     private Almacen almacen;
     private Estados estados;
     private Pregunta pregunta;
+    private Servidor servidor;
+    private boolean dijoCallado;
     private int respuestas;
     private long leido = -1, dormirA;
     private boolean siguiendo;
@@ -80,6 +88,23 @@ public class Avisos extends Service implements LocationListener {
     static void apagar(Context c) {
         ajustes(c).edit().putBoolean("avisos", false).apply();
         c.stopService(new Intent(c, Avisos.class));
+    }
+
+    /** El estéreo pidió los radares hace poco: avisa él. */
+    static boolean avisaElEstereo() {
+        return ultimoPedido >= 0 && SystemClock.elapsedRealtime() - ultimoPedido <= SILENCIO;
+    }
+
+    static boolean seCalla(Context c) {
+        return ajustes(c).getBoolean("callarse", true);
+    }
+
+    static void callarse(Context c, boolean si) {
+        ajustes(c).edit().putBoolean("callarse", si).apply();
+    }
+
+    static boolean callado(Context c) {
+        return seCalla(c) && avisaElEstereo();
     }
 
     static void crearCanal(Context c) {
@@ -103,14 +128,30 @@ public class Avisos extends Service implements LocationListener {
         despierto = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "radares:avisos");
         despierto.setReferenceCounted(false);
         almacen = new Almacen(this);
-        voz = new Voz(this);
+        voz = new Voz(this, () -> callado(this));
         estados = new Estados(this);
         pregunta = new Pregunta(this, voz, estados);
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             stopSelf();
             return;
         }
+        servidor = new Servidor(Servidor.PUERTO, () -> almacen.paraElLauncher(estados), () -> {
+            ultimoPedido = SystemClock.elapsedRealtime();
+            Log.i("Radares", "el estéreo pidió los radares");
+            reloj.post(this::revisarSilencio);
+        });
+        servidor.abrir();
         seguir(PARADA);
+    }
+
+    /** Actualiza la notificación cuando empieza o termina el silencio. */
+    private void revisarSilencio() {
+        if (siguiendo && callado(this) != dijoCallado) estadoNormal();
+    }
+
+    private void estadoNormal() {
+        dijoCallado = callado(this);
+        estado(dijoCallado ? "En silencio: avisa el estéreo" : "Te aviso por voz");
     }
 
     @Override
@@ -140,7 +181,7 @@ public class Avisos extends Service implements LocationListener {
         siguiendo = true;
         despierto.acquire();
         escuchar(1000);
-        estado("Te aviso por voz");
+        estadoNormal();
         reloj.postDelayed(this::revisar, 15000);
     }
 
@@ -170,6 +211,7 @@ public class Avisos extends Service implements LocationListener {
     public void onLocationChanged(Location l) {
         if (l.hasAccuracy() && l.getAccuracy() > 60) return;
         if (l.hasSpeed() && l.getSpeed() > VIAJE) seguir(PARADA);
+        revisarSilencio();
         leerRadares();
         String texto = avisador.mover(new Punto(l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() : 0,
                 l.hasBearing() ? l.getBearing() : Double.NaN, l.getElapsedRealtimeNanos() / 1000000));
@@ -212,7 +254,7 @@ public class Avisos extends Service implements LocationListener {
 
     @Override
     public void onProviderEnabled(String p) {
-        estado("Te aviso por voz");
+        estadoNormal();
     }
 
     @Override
@@ -226,6 +268,7 @@ public class Avisos extends Service implements LocationListener {
 
     @Override
     public void onDestroy() {
+        if (servidor != null) servidor.cerrar();
         reloj.removeCallbacksAndMessages(null);
         gps.removeUpdates(this);
         Sensor s = sensores.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION);
