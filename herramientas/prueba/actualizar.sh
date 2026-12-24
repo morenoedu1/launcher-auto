@@ -22,7 +22,8 @@ adb shell am start -W -n ar.launcherauto/.Principal; sleep 12
 foto inicio
 adb shell input tap $((1222 * 1024 / 1280)) $((44 * 600 / 720)); sleep 2
 adb shell input swipe 500 500 500 100 300; sleep 1
-toca 'Buscar act'; sleep 8; foto encontrada
+# si ya la encontró solo, el botón dice "Actualizar a la versión"
+toca '(?:Buscar act|Actualizar a la)'; sleep 8; foto encontrada
 toca '(?:Actualizar|ACTUALIZAR)"'
 for i in $(seq 1 40); do sleep 3; mirar; grep -q 'com.android.packageinstaller' $V/u.xml && break; done
 foto confirmar

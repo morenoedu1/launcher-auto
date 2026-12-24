@@ -1,0 +1,44 @@
+name: Probar la actualización
+
+on:
+  workflow_call:
+  push:
+    branches: [primera-version]
+    paths: [herramientas/prueba/actualizar.sh, herramientas/prueba/toca.py, .github/workflows/actualizar.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  # la versión anterior, bajada como la baja cualquiera, tiene que poder pasar a la que se acaba de publicar
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Permitir el teléfono virtual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p /tmp/act
+          gh release list --limit 60 --json tagName --jq '[.[].tagName|select(test("^v[0-9]"))][:2][]' | tee /tmp/act/versiones
+          curl -fsSL -o /tmp/act/anterior.apk "https://github.com/${{ github.repository }}/releases/download/$(sed -n 2p /tmp/act/versiones)/launcher-estereo.apk"
+      - name: Actualizar desde el botón
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          target: default
+          cores: 2
+          ram-size: 2048M
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
+          script: bash herramientas/prueba/actualizar.sh
+      - name: Guardar las capturas
+        if: always()
+        run: |
+          rm -f /tmp/act/anterior.apk; cd /tmp/act
+          git init -q -b vista-actualizar . && git add . && git -c user.name=pruebas -c user.email=pruebas@users.noreply.github.com commit -qm "Capturas de la actualización"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" vista-actualizar
