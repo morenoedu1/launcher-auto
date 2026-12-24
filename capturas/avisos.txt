@@ -1,6 +1,14 @@
 --------- beginning of main
 --------- beginning of system
-12-24 13:26:22.676  3272  3272 W Radares : Sin voz en español: aviso con pitidos
-12-24 13:26:43.115  3272  3272 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
-12-24 13:26:55.117  3272  3272 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
-12-24 13:27:01.118  3272  3272 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
+12-24 13:49:58.249  3389  3389 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+12-24 13:50:10.250  3389  3389 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
+12-24 13:50:16.251  3389  3389 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
+12-24 13:50:21.254  3389  3389 I Radares : pregunta: ¿Sigue ahí el radar?
+--------- beginning of main
+12-24 13:51:00.261  3389  3389 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+12-24 13:51:12.262  3389  3389 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
+12-24 13:51:18.265  3389  3389 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
+12-24 13:51:23.267  3389  3389 I Radares : pregunta: ¿Sigue ahí el radar?
+12-24 13:51:28.120  3389  3389 I Radares : respuesta: no está
+--------- beginning of system
+--------- beginning of main
