@@ -89,9 +89,12 @@ public class Prueba implements Lienzo {
             int tema = c / 3 % 3;
             conTapa = tema != 1;
             o.metal = 0xFFA9AFB6; o.fecha = "jue 24 dic"; o.cancion = tema == 1 ? null : "Canción de ejemplo"; o.artista = tema == 1 ? "Tocá acá para conectarla" : "Artista"; o.sonando = tema == 0; o.avance = tema == 1 ? -1 : .4;
-            if (tema == 1) { o.cuero = 0xFF4A1620; o.metal = 0xFF565C64; o.detalle = 0xFFFF6257; o.costura = 0xFFE4E5E8; o.noche = 0; }
-            if (tema == 2) { o.noche = 1; o.cuero = 0xFF24262A; o.detalle = 0xFF4DA3FF; o.costura = 0xFF4DA3FF; }
+            if (tema == 1) { o.cuero = 0xFF4A1620; o.metal = 0xFF565C64; o.detalle = 0xFFFF6257; o.costura = 0xFFE4E5E8; }
+            if (tema == 2) { o.deNoche = true; o.cuero = 0xFF24262A; o.detalle = 0xFF4DA3FF; o.costura = 0xFF4DA3FF; }
             o.hora = "14:40"; o.estado = "Simulación"; o.colorEstado = 0xFF8BE0AB; o.internet = c % 2 == 0;
+            String[] pk = {"com.navradio", "com.google.android.youtube", "com.spotify.music", "com.google.android.apps.maps", "", ""};
+            for (int i = 0; i < 6; i++) o.contorno[i] = i == 4 ? Iconos.TODAS : i == 5 ? -1 : Iconos.para(pk[i], o.nombres[i]);
+            if (tema == 1) for (int i = 0; i < 6; i++) { o.nombres[i] = Iconos.NOMBRES[i * 4 + 3 > 26 ? 26 : i * 4 + 3]; o.contorno[i] = i * 4 + 3 > 26 ? 26 : i * 4 + 3; }
             BufferedImage base = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB);
             Graphics2D gb = base.createGraphics();
             o.fondo(new Prueba(gb), 0, 0, 1280, 720);

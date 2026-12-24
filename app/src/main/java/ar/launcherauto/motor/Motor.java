@@ -23,8 +23,11 @@ public final class Motor {
     }
 
     public int auto = 0xFF1C3F7C, detalle = 0xFFF5A623, costura = 0xFFF5A623, cuero = 0xFF24262A, metal = 0xFFA9AFB6;
-    /** 0 claro, 1 oscuro. */
-    public double noche;
+    /** Mapa oscuro y tablero más tenue. El paso de uno a otro es gradual en el mapa. */
+    public boolean deNoche;
+    private double noche = -1;
+    /** Ícono de contorno de cada botón, o -1 para el original de la app. */
+    public final int[] contorno = {-1, -1, -1, -1, -1, -1};
     public boolean relieve = true;
     public double lejania = 1;
     public String[] nombres = new String[6];
@@ -175,6 +178,8 @@ public final class Motor {
 
     /** Un cuadro completo encima del fondo. */
     public void cuadro(Lienzo g, double dt) {
+        double meta = deNoche ? 1 : 0;
+        noche = noche < 0 ? meta : noche + Math.max(-dt / 2, Math.min(dt / 2, meta - noche));
         alto += (altura(guia.vel) * lejania - alto) * Math.min(1, dt * 1.4);
         kx = guia.kx();
         double p = INCLINA - Math.atan((AUTO_Y - CY) / F);

@@ -207,8 +207,14 @@ final class Tablero {
                 g.raya(x, y - 38, x, y + 2, 5, tinta);
                 g.texto("Elegir app", x, y + 46, 23, true, 1, tinta);
             } else {
-                g.ovalo(x, y + 21, 36, 7, 0x40000000);
-                g.icono(i, x, y - 18, 80);
+                if (m.contorno[i] >= 0) {
+                    // grabado en el metal: un filo de luz abajo del trazo
+                    Iconos.dibujar(g, m.contorno[i], m.nombres[i], x, y - 19 + 1.6f, 74, Tablero.luz(m.metal) > .5 ? 0xFFE9ECEF : 0xFF0E1013);
+                    Iconos.dibujar(g, m.contorno[i], m.nombres[i], x, y - 19, 74, tinta);
+                } else {
+                    g.ovalo(x, y + 21, 36, 7, 0x40000000);
+                    g.icono(i, x, y - 18, 80);
+                }
                 g.texto(Motor.corto(g, m.nombres[i], 23, 190), x, y + 48, 23, true, 1, tinta);
             }
         }
@@ -221,6 +227,8 @@ final class Tablero {
             g.raya(ax - 12, ay + i * 9, ax + 12, ay + i * 9, 2.6f, tinta);
             g.ovalo(ax + (i == 0 ? 5 : -5), ay + i * 9, 4, 4, tinta);
         }
+        // de noche el aluminio baja un poco el brillo, para no encandilar
+        if (m.deNoche) g.caja(x0, y0, x1 - x0, y1 - y0, 0, 0x38000000);
     }
 
     private static void placa(Lienzo g, Motor m, boolean der, float y0, float y1, int[] metal) {

@@ -38,7 +38,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -46,8 +45,10 @@ import java.util.Locale;
 import java.util.concurrent.Executors;
 
 import ar.launcherauto.motor.Guia;
+import ar.launcherauto.motor.Iconos;
 import ar.launcherauto.motor.Mapa;
 import ar.launcherauto.motor.Motor;
+import ar.launcherauto.motor.Sol;
 
 public final class Principal extends Activity implements LocationListener {
     private static final String[] AUTOS = {"Azul oscuro", "Celeste", "Blanco", "Gris plata", "Negro", "Rojo", "Verde", "Naranja"};
@@ -58,7 +59,7 @@ public final class Principal extends Activity implements LocationListener {
     private static final int[] CUERO = {0xFF24262A, 0xFF4A1620, 0xFF3D2A20, 0xFF18243C, 0xFF4A4E55, 0xFF8A5230, 0xFF17352B, 0xFFCFC3AE};
     private static final String[] METALES = {"Grafito", "Plata", "Negro", "Champán", "Bronce", "Azul acero", "Aluminio natural"};
     private static final int[] METAL = {0xFF565C64, 0xFFB9BEC5, 0xFF2A2D32, 0xFFB5A68C, 0xFF7A5C42, 0xFF46586E, 0xFFA9AFB6};
-    private static final String[] MAPAS = {"Claro", "Oscuro", "Automático: claro de día, oscuro de noche"};
+    private static final String[] MAPAS = {"Automático: claro de día, oscuro de noche", "Siempre claro", "Siempre oscuro"};
     private static final String[] ZOOMS = {"Más cerca", "Normal", "Más lejos", "Mucho más lejos"};
     private static final double[] ZOOM = {.72, 1, 1.35, 1.8};
     /** Apps que se ponen solas la primera vez, si están instaladas. */
@@ -183,8 +184,12 @@ public final class Principal extends Activity implements LocationListener {
 
     private void actualizarEstado() {
         musica.leer(motor, pantalla.pintor);
-        int m24 = Calendar.getInstance().get(Calendar.HOUR_OF_DAY), mapaElegido = datos.getInt("mapa", 0);
-        motor.noche = mapaElegido == 1 || mapaElegido == 2 && (m24 < 7 || m24 >= 20) ? 1 : 0;
+        int modo = indice("dianoche", 3, 0);
+        boolean noche = modo == 2 || modo == 0 && Sol.deNoche(guia.y / Mapa.UNI - 90, guia.x / Mapa.UNI - 180, System.currentTimeMillis());
+        if (noche != motor.deNoche) {
+            motor.deNoche = noche;
+            pantalla.rehacerFondo();
+        }
         motor.fecha = new SimpleDateFormat("EEE d MMM", new Locale("es", "AR")).format(new Date()).replace(".", "").replace(",", "");
         motor.hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
         boolean hay = ultimaLectura > 0 && SystemClock.elapsedRealtime() - ultimaLectura < 5000;
@@ -219,6 +224,9 @@ public final class Principal extends Activity implements LocationListener {
                     icono = null; // la app ya no está
                 }
             }
+            int propio = datos.getInt("icono" + i, -1);
+            motor.contorno[i] = !datos.getBoolean("contorno", true) || nombre == null ? -1 : propio >= 0 ? propio
+                    : "Todas".equals(nombre) ? Iconos.TODAS : Iconos.para(s.substring(0, s.indexOf('/')), nombre);
             pantalla.pintor.iconos[i] = icono;
             motor.nombres[i] = nombre;
         }
@@ -274,15 +282,15 @@ public final class Principal extends Activity implements LocationListener {
     private void elegirApp(int i) {
         List<ResolveInfo> l = apps();
         mostrar(new AlertDialog.Builder(this).setTitle("Elegí la app para este botón").setAdapter(new ListaApps(this, l, true), (d, w) -> {
-            datos.edit().putString("boton" + i, w == 0 ? "todas" : componente(l.get(w - 1)).flattenToString()).apply();
+            datos.edit().putString("boton" + i, w == 0 ? "todas" : componente(l.get(w - 1)).flattenToString()).remove("icono" + i).apply();
             cargarBotones();
         }));
     }
 
     // ---- ajustes ----
     private void ajustes() {
-        String[] o = {"Color del auto", "Detalles y separadores", "Costuras", "Cuero", "Aluminio", "Mapa claro u oscuro", "Distancia del mapa",
-                "Edificios en relieve: " + (motor.relieve ? "sí" : "no"), "Cambiar un botón", "Conectar la música", guia.simula ? "Terminar la simulación" : "Simular un paseo", "Acerca del mapa"};
+        String[] o = {"Color del auto", "Detalles y separadores", "Costuras", "Cuero", "Aluminio", "Mapa de día y de noche", "Distancia del mapa",
+                "Edificios en relieve: " + (motor.relieve ? "sí" : "no"), "Cambiar un botón", "Íconos de contorno: " + (datos.getBoolean("contorno", true) ? "sí" : "no"), "Elegir el ícono de un botón", "Conectar la música", guia.simula ? "Terminar la simulación" : "Simular un paseo", "Acerca del mapa"};
         mostrar(new AlertDialog.Builder(this).setTitle("Ajustes").setItems(o, (d, w) -> {
             switch (w) {
                 case 0: elegir("auto", "Color del auto", AUTOS, AUTO, 0); break;
@@ -290,20 +298,53 @@ public final class Principal extends Activity implements LocationListener {
                 case 2: elegir("costura", "Costuras", TONOS, TONO, 0); break;
                 case 3: elegir("cuero", "Cuero", CUEROS, CUERO, 0); break;
                 case 4: elegir("metal", "Aluminio", METALES, METAL, 6); break;
-                case 5: elegir("mapa", "Mapa", MAPAS, null, 0); break;
+                case 5: elegir("dianoche", "Mapa de día y de noche", MAPAS, null, 0); break;
                 case 6: elegir("zoom", "Distancia del mapa", ZOOMS, null, 1); break;
                 case 7:
                     datos.edit().putBoolean("relieve", !motor.relieve).apply();
                     aplicarAjustes();
                     break;
-                case 8:
-                    mostrar(new AlertDialog.Builder(this).setTitle("¿Qué botón?").setItems(new String[]{"Izquierda, arriba", "Izquierda, medio", "Izquierda, abajo", "Derecha, arriba", "Derecha, medio", "Derecha, abajo"}, (x, i) -> elegirApp(i)));
+                case 8: queBoton(this::elegirApp); break;
+                case 9:
+                    datos.edit().putBoolean("contorno", !datos.getBoolean("contorno", true)).apply();
+                    cargarBotones();
                     break;
-                case 9: pedirMusica(); break;
-                case 10: simular(); break;
+                case 10: queBoton(this::elegirIcono); break;
+                case 11: pedirMusica(); break;
+                case 12: simular(); break;
                 default:
                     mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles y edificios: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
             }
+        }));
+    }
+
+    private interface Boton { void usar(int i); }
+
+    private void queBoton(Boton b) {
+        String[] n = {"Izquierda, arriba", "Izquierda, medio", "Izquierda, abajo", "Derecha, arriba", "Derecha, medio", "Derecha, abajo"};
+        for (int i = 0; i < 6; i++) if (motor.nombres[i] != null) n[i] += ": " + motor.nombres[i];
+        mostrar(new AlertDialog.Builder(this).setTitle("¿Qué botón?").setItems(n, (d, i) -> b.usar(i)));
+    }
+
+    private void elegirIcono(int i) {
+        String[] n = new String[Iconos.NOMBRES.length + 1];
+        n[0] = "Automático, según la app";
+        System.arraycopy(Iconos.NOMBRES, 0, n, 1, Iconos.NOMBRES.length);
+        ArrayAdapter<String> l = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, n) {
+            @Override public View getView(int k, View v, ViewGroup p) {
+                TextView t = (TextView) super.getView(k, v, p);
+                float d = getResources().getDisplayMetrics().density;
+                Drawable c = k == 0 ? null : new Contorno(k - 1);
+                if (c != null) c.setBounds(0, 0, (int) (40 * d), (int) (40 * d));
+                t.setCompoundDrawables(c, null, null, null);
+                t.setCompoundDrawablePadding((int) (18 * d));
+                t.setMinHeight((int) (60 * d));
+                return t;
+            }
+        };
+        mostrar(new AlertDialog.Builder(this).setTitle("Elegí el ícono").setAdapter(l, (d, k) -> {
+            datos.edit().putInt("icono" + i, k - 1).putBoolean("contorno", true).apply();
+            cargarBotones();
         }));
     }
 

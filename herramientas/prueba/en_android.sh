@@ -54,6 +54,8 @@ adb shell dumpsys gfxinfo ar.launcherauto | grep -E "Total frames|Janky|50th|90t
 adb shell input tap $(sed -n 1p /tmp/toques); sleep 2
 adb shell input swipe 500 500 500 150 300; sleep 1
 adb exec-out screencap -p > $V/android-ajustes2.png
+toca() { adb shell uiautomator dump /sdcard/u.xml > /dev/null || true; adb shell cat /sdcard/u.xml > /tmp/u.xml; adb shell input tap $(python3 -c "import re,sys;m=re.search(r'text=\"'+sys.argv[1]+r'[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)',open('/tmp/u.xml').read());a=list(map(int,m.groups()));print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$1"); sleep 2; }
+(toca 'Elegir el'; toca 'Derecha, medio'; adb exec-out screencap -p > $V/android-iconos.png; adb shell input keyevent 4) || true
 adb shell input keyevent 4; sleep 1
 adb logcat -d > /tmp/log.txt
 grep -E "AndroidRuntime|FATAL" /tmp/log.txt | tee $V/errores.txt || true
