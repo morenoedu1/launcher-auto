@@ -2,21 +2,21 @@
  "version": 1,
  "radares": [
   {
-   "id": "48d14ea6-1b74-48fc-bd12-de3447f1e5fe",
+   "id": "a2039add-d6a2-46b4-9a62-e51795720b36",
    "lat": -33.745599999999996,
    "lon": -61.968799999999995,
    "tipo": "radar",
    "sentido": "ambos",
    "limite": 110,
-   "creado": 1798114415345
+   "creado": 1798114796006
   },
   {
-   "id": "fa1890c4-501e-4c13-869b-901e0cbbb1e4",
+   "id": "f037947d-c5ec-401d-8a6a-42a85dc8f809",
    "lat": -33.745599999999996,
    "lon": -61.968799999999995,
    "tipo": "camara",
    "sentido": "ambos",
-   "creado": 1798114468896
+   "creado": 1798114848713
   }
  ]
 }
