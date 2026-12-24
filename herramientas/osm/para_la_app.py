@@ -1,4 +1,4 @@
-"""Pasa datos-osm/radares.json a la lista que lleva la app: [lat, lon, "radar" | "camara", límite o 0]."""
+"""Pasa datos-osm/radares.json a la lista que lleva la app: [id, lat, lon, "radar" | "camara", límite o 0]."""
 import json
 
 salida = []
@@ -13,7 +13,7 @@ for r in json.load(open("datos-osm/radares.json", encoding="utf-8")):
         if velocidad and t.get("maxspeed", "").isdigit():
             limite = int(t["maxspeed"])
             break
-    salida.append([r["lat"], r["lon"], "radar" if velocidad else "camara", limite])
+    salida.append([r["id"], r["lat"], r["lon"], "radar" if velocidad else "camara", limite])
 with open("app/src/main/assets/osm.json", "w") as f:
     f.write("[" + ",\n".join(json.dumps(x) for x in salida) + "]\n")
-print(len(salida), sum(x[2] == "radar" for x in salida))
+print(len(salida), sum(x[3] == "radar" for x in salida))

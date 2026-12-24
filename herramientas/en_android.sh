@@ -63,23 +63,42 @@ kill $G
 adb shell input swipe 540 700 540 2000; sleep 1
 tocar "Avisos por voz"; sleep 2; adb exec-out screencap -p > $S/8-prendido.png
 adb shell input keyevent HOME; sleep 1
-python3 - <<'P'
+viaje() {
+  adb logcat -c
+  adb emu geo fix -61.977694 -33.7300 >/dev/null; sleep 3
+  python3 - <<'P'
 import subprocess,time
 t=time.time()
-while (s:=time.time()-t) < 46:
+while (s:=time.time()-t) < 42:
     subprocess.run(["adb","emu","geo","fix","-61.977694",f"{-33.712083+(25*s-900)/111195:.6f}"],stdout=subprocess.DEVNULL)
     time.sleep(max(0,1-(time.time()-t-s)))
 P
+}
+viaje
+adb exec-out screencap -p > $S/10-pregunta-notificacion.png
 adb shell cmd statusbar expand-notifications; sleep 2; adb exec-out screencap -p > $S/9-notificacion.png
 adb shell cmd statusbar collapse; sleep 1
 adb logcat -d -s Radares | tee $S/avisos.txt
-sed -n 's/.*aviso: //p' $S/avisos.txt > $S/dicho.txt
+grep -q 'pregunta: ¿Sigue ahí el radar?' $S/avisos.txt
+sed -n 's/.* aviso: //p' $S/avisos.txt > $S/dicho.txt
 diff - $S/dicho.txt <<'P'
 Radar a 500 metros. Máxima 60. Bajá la velocidad.
 Radar a 200 metros. Máxima 60. Bajá la velocidad.
 Bajá la velocidad. Máxima 60. Radar a 50 metros.
 P
-adb shell am start -W -n $APP/.Lista; sleep 2; tocar "Avisos por voz"; sleep 2
+# Otra vuelta, ahora con el cartel: contesto que ya no está.
+adb shell appops set $APP SYSTEM_ALERT_WINDOW allow; sleep 12
+viaje
+adb exec-out screencap -p > $S/11-cartel.png
+adb shell input tap 800 1925; sleep 1
+adb exec-out screencap -p > $S/12-desactivado.png
+adb logcat -d -s Radares | tee -a $S/avisos.txt | grep -q 'respuesta: no está'
+sleep 8
+viaje
+if adb logcat -d -s Radares | tee -a $S/avisos.txt | grep 'aviso:'; then echo "Avisó uno desactivado"; exit 1; fi
+adb shell am start -W -n $APP/.Lista; sleep 2
+adb shell input swipe 540 1700 540 500; sleep 2; adb exec-out screencap -p > $S/13-lista.png
+adb shell input swipe 540 500 540 2000; sleep 1; tocar "Avisos por voz"; sleep 2
 anda() { adb shell dumpsys activity services $APP | grep -q "ServiceRecord.*Avisos"; }
 if anda; then echo "No se apagó"; exit 1; fi
 # Con el permiso "todo el tiempo", después de actualizar la app se prende sola.

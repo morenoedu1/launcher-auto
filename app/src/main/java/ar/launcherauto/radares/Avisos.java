@@ -58,6 +58,9 @@ public class Avisos extends Service implements LocationListener {
     private PowerManager.WakeLock despierto;
     private Voz voz;
     private Almacen almacen;
+    private Estados estados;
+    private Pregunta pregunta;
+    private int respuestas;
     private long leido = -1, dormirA;
     private boolean siguiendo;
 
@@ -101,6 +104,8 @@ public class Avisos extends Service implements LocationListener {
         despierto.setReferenceCounted(false);
         almacen = new Almacen(this);
         voz = new Voz(this);
+        estados = new Estados(this);
+        pregunta = new Pregunta(this, voz, estados);
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             stopSelf();
             return;
@@ -114,6 +119,8 @@ public class Avisos extends Service implements LocationListener {
             apagar(this);
             return START_NOT_STICKY;
         }
+        if (i != null && Pregunta.SIGUE.equals(i.getAction())) pregunta.contestar(true);
+        if (i != null && Pregunta.NO_ESTA.equals(i.getAction())) pregunta.contestar(false);
         return START_STICKY;
     }
 
@@ -170,13 +177,25 @@ public class Avisos extends Service implements LocationListener {
             Log.i("Radares", "aviso: " + texto);
             voz.decir(texto);
         }
+        preguntar(avisador.pasados());
+    }
+
+    private void preguntar(List<Zona> pasados) {
+        List<String> ids = new ArrayList<>();
+        boolean hace = false;
+        for (Zona z : pasados) {
+            ids.add(z.id);
+            hace |= estados.hayQuePreguntar(z.id);
+        }
+        if (hace) pregunta.hacer(ids, pasados.get(0).camara, pasados.get(0).limite);
     }
 
     /** Vuelve a leer sólo si marcaste, cambiaste o borraste alguno. */
     private void leerRadares() {
         long cambio = almacen.cambio();
-        if (cambio == leido) return;
+        if (cambio == leido && respuestas == Estados.cambios) return;
         leido = cambio;
+        respuestas = Estados.cambios;
         List<Radar> todos = new ArrayList<>();
         try {
             todos.addAll(almacen.todos());
@@ -186,7 +205,7 @@ public class Avisos extends Service implements LocationListener {
         todos.addAll(DeInternet.todos(this));
         List<Zona> zonas = new ArrayList<>();
         for (Radar r : todos) {
-            zonas.add(new Zona(r.lat, r.lon, r.rumbo(), r.limite, r.tipo.equals(Radar.CAMARA)));
+            if (estados.activo(r)) zonas.add(new Zona(r.id, r.lat, r.lon, r.rumbo(), r.limite, r.tipo.equals(Radar.CAMARA)));
         }
         avisador.zonas(zonas);
     }
@@ -212,6 +231,7 @@ public class Avisos extends Service implements LocationListener {
         Sensor s = sensores.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION);
         if (s != null) sensores.cancelTriggerSensor(alMoverse, s);
         despierto.release();
+        pregunta.cerrar();
         voz.cerrar();
         super.onDestroy();
     }

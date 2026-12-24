@@ -14,6 +14,8 @@ public final class Avisador {
     private static final double REARME = 1500;
     /** Radares tan juntos se avisan como uno solo. */
     private static final double JUNTOS = 150;
+    /** Pasó de verdad por el radar si estuvo así de cerca, y ya lo dejó atrás al alejarse estos metros. */
+    private static final double PEGADO = 80, ATRAS = 40;
 
     private List<Zona> zonas = new ArrayList<>();
     private Punto anterior;
@@ -25,6 +27,8 @@ public final class Avisador {
                 if (v.fase > n.fase && Punto.distancia(n.lat, n.lon, v.lat, v.lon) < JUNTOS) {
                     n.fase = v.fase;
                     n.dicho = v.dicho;
+                    n.minimo = v.minimo;
+                    n.preguntado = v.preguntado;
                 }
             }
         }
@@ -35,7 +39,14 @@ public final class Avisador {
     public String mover(Punto p) {
         p = completar(p);
         for (Zona z : zonas) {
-            if (z.fase > 0 && Punto.distancia(p.lat, p.lon, z.lat, z.lon) > REARME) z.fase = 0;
+            if (z.fase == 0) continue;
+            double d = Punto.distancia(p.lat, p.lon, z.lat, z.lon);
+            z.minimo = Math.min(z.minimo, d);
+            if (d > REARME) {
+                z.fase = 0;
+                z.minimo = Double.MAX_VALUE;
+                z.preguntado = false;
+            }
         }
         if (p.vel < VEL_MINIMA || Double.isNaN(p.rumbo)) return null;
 
@@ -72,6 +83,28 @@ public final class Avisador {
         if (p.vel * 3.6 < limite + 2) return donde + maxima;
         // Encima del radar lo urgente va primero.
         return fase == FASES.length ? "Bajá la velocidad." + maxima + " " + donde : donde + maxima + " Bajá la velocidad.";
+    }
+
+    /** Los radares avisados que acaba de dejar atrás, una sola vez por pasada. Se llama después de mover(). */
+    public List<Zona> pasados() {
+        List<Zona> l = new ArrayList<>();
+        Punto p = anterior;
+        if (p == null || Double.isNaN(p.rumbo)) return l;
+        Zona z = null;
+        for (Zona c : zonas) {
+            if (c.fase == 0 || c.preguntado || c.minimo > PEGADO) continue;
+            if (Punto.distancia(p.lat, p.lon, c.lat, c.lon) > c.minimo + ATRAS && mismoLado(p, c)) {
+                z = c;
+                break;
+            }
+        }
+        if (z == null) return l;
+        for (Zona c : zonas) {
+            if (!juntas(z, c)) continue;
+            c.preguntado = true;
+            if (mismoLado(p, c)) l.add(c);
+        }
+        return l;
     }
 
     /** 0 si está lejos, y 1, 2 o 3 a medida que se acerca. */

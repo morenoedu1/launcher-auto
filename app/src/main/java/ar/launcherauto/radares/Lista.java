@@ -37,11 +37,13 @@ import ar.launcherauto.radares.nucleo.Punto;
 /** Pantalla principal: lo que ya marcaste. */
 public class Lista extends Activity {
     private Almacen almacen;
+    private Estados estados;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         almacen = new Almacen(this);
+        estados = new Estados(this);
         if (b == null && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
@@ -98,9 +100,10 @@ public class Lista extends Activity {
             for (Radar r : radares) {
                 String fecha = DateFormat.getMediumDateFormat(this).format(new Date(r.creado)) + " "
                         + DateFormat.getTimeFormat(this).format(new Date(r.creado));
-                TextView t = Vistas.boton(this, r.titulo() + "\n" + r.detalle() + "\n" + fecha, 17, false, () -> opciones(r));
+                TextView t = Vistas.boton(this, titulo(r) + "\n" + r.detalle() + "\n" + fecha, 17, false, () -> opciones(r));
                 t.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
                 if (r.tipo.equals(Radar.PENDIENTE)) t.setTextColor(Vistas.AMBAR);
+                if (!estados.activo(r)) t.setTextColor(Vistas.SUAVE);
                 agregar(c, t, 88);
             }
             agregar(c, Vistas.boton(this, "Compartir una copia", 16, false, () -> compartir(todos)), 56);
@@ -133,6 +136,11 @@ public class Lista extends Activity {
         if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) {
             agregar(c, Vistas.boton(this, "Para que no se corte: permitir uso de batería", 15, false,
                     () -> startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:" + getPackageName())))), 56);
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            agregar(c, Vistas.boton(this, "Para confirmar radares manejando: mostrar sobre otras apps", 15, false,
+                    () -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                             Uri.parse("package:" + getPackageName())))), 56);
         }
         if (!Arranque.puedeSolo(this)) {
@@ -172,18 +180,58 @@ public class Lista extends Activity {
         Location yo = ubicacion();
         agregar(c, Vistas.texto(this, total + " ya cargados en el país. "
                 + (yo == null ? "Cuando el teléfono sepa dónde estás, acá ves los más cercanos."
-                : "Los más cercanos (tocá uno para verlo en el mapa):"), 15, Vistas.SUAVE), 0);
+                : "Los más cercanos (tocá uno para verlo en el mapa o desactivarlo):"), 15, Vistas.SUAVE), 0);
         if (yo != null) {
             for (Radar r : DeInternet.cercanos(this, yo.getLatitude(), yo.getLongitude(), 15)) {
                 double km = Punto.distancia(yo.getLatitude(), yo.getLongitude(), r.lat, r.lon) / 1000;
                 String donde = String.format(Locale.getDefault(), "A %.1f km, hacia el ", km)
                         + Punto.cardinal(Punto.hacia(yo.getLatitude(), yo.getLongitude(), r.lat, r.lon));
-                TextView t = Vistas.boton(this, r.titulo() + "\n" + donde, 16, false, () -> mapa(r));
+                TextView t = Vistas.boton(this, titulo(r) + "\n" + donde, 16, false, () -> opcionesDeInternet(r));
+                if (!estados.activo(r)) t.setTextColor(Vistas.SUAVE);
                 t.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
                 agregar(c, t, 64);
             }
         }
+        List<Radar> apagados = estados.desactivados(DeInternet.todos(this));
+        if (!apagados.isEmpty()) {
+            agregar(c, Vistas.boton(this, "Ver los desactivados (" + apagados.size() + ")", 16, false,
+                    () -> verDesactivados(apagados, yo)), 56);
+        }
         agregar(c, Vistas.texto(this, "© colaboradores de OpenStreetMap, licencia ODbL", 12, Vistas.SUAVE), 0);
+    }
+
+    private String titulo(Radar r) {
+        return estados.activo(r) ? r.titulo() : r.titulo() + " · DESACTIVADO";
+    }
+
+    private void opcionesDeInternet(Radar r) {
+        new AlertDialog.Builder(this).setTitle(titulo(r))
+                .setItems(new String[]{"Ver en el mapa", cambioDeEstado(r)}, (d, i) -> {
+                    if (i == 0) mapa(r);
+                    else cambiarEstado(r);
+                }).show();
+    }
+
+    private String cambioDeEstado(Radar r) {
+        return estados.activo(r) ? "Desactivar: ya no está" : "Volver a activar";
+    }
+
+    private void cambiarEstado(Radar r) {
+        List<String> id = Collections.singletonList(r.id);
+        if (estados.activo(r)) estados.desactivar(id);
+        else estados.confirmar(id);
+        mostrar();
+    }
+
+    private void verDesactivados(List<Radar> lista, Location yo) {
+        String[] t = new String[lista.size()];
+        for (int i = 0; i < t.length; i++) {
+            Radar r = lista.get(i);
+            t[i] = r.titulo() + (yo == null ? "" : String.format(Locale.getDefault(), ", a %.1f km",
+                    Punto.distancia(yo.getLatitude(), yo.getLongitude(), r.lat, r.lon) / 1000));
+        }
+        new AlertDialog.Builder(this).setTitle("Desactivados")
+                .setItems(t, (d, i) -> opcionesDeInternet(lista.get(i))).show();
     }
 
     /** La última posición que conozca el teléfono, o null. */
@@ -210,10 +258,11 @@ public class Lista extends Activity {
 
     private void opciones(Radar r) {
         new AlertDialog.Builder(this).setTitle(r.titulo())
-                .setItems(new String[]{"Ver en el mapa", "Cambiar lado o velocidad", "Correr el lugar", "Borrar"}, (d, i) -> {
+                .setItems(new String[]{"Ver en el mapa", "Cambiar lado o velocidad", "Correr el lugar", cambioDeEstado(r), "Borrar"}, (d, i) -> {
                     if (i == 0) mapa(r);
                     else if (i == 1) startActivity(new Intent(this, Agregar.class).putExtra(Agregar.ID, r.id));
                     else if (i == 2) correr(r);
+                    else if (i == 3) cambiarEstado(r);
                     else confirmarBorrado(r);
                 }).show();
     }

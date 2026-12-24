@@ -30,10 +30,11 @@ final class DeInternet {
             for (int i = 0; i < a.length(); i++) {
                 JSONArray x = a.getJSONArray(i);
                 Radar r = new Radar();
-                r.lat = x.getDouble(0);
-                r.lon = x.getDouble(1);
-                r.tipo = x.getString(2);
-                r.limite = x.getInt(3);
+                r.id = "osm" + x.getLong(0);
+                r.lat = x.getDouble(1);
+                r.lon = x.getDouble(2);
+                r.tipo = x.getString(3);
+                r.limite = x.getInt(4);
                 l.add(r);
             }
         } catch (IOException | JSONException e) {

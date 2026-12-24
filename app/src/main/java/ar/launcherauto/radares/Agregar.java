@@ -21,6 +21,7 @@ import org.json.JSONException;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -263,6 +264,8 @@ public class Agregar extends Activity implements LocationListener {
         }
         try {
             almacen.guardar(radar);
+            // Recién marcado cuenta como confirmado.
+            if (!editando) new Estados(this).confirmar(Collections.singletonList(radar.id));
         } catch (IOException | JSONException e) {
             cerrar("No se pudo guardar: " + e.getMessage());
             return;
@@ -309,7 +312,9 @@ public class Agregar extends Activity implements LocationListener {
     private String lugarAnotado() {
         Punto p = Punto.enElToque(puntos, toque);
         if (p == null) return "Buscando GPS… podés ir eligiendo";
-        for (Radar r : DeInternet.cercanos(this, p.lat, p.lon, 1)) {
+        Estados estados = new Estados(this);
+        for (Radar r : DeInternet.cercanos(this, p.lat, p.lon, 5)) {
+            if (!estados.activo(r)) continue;
             double d = Punto.distancia(p.lat, p.lon, r.lat, r.lon);
             if (d < 500) return "Lugar anotado ✓  Ojo: ya hay uno cargado a " + Math.round(d / 10) * 10 + " m";
         }
