@@ -2,7 +2,22 @@
 # Instala la app en el Android virtual, le da una posición y saca fotos. Falla si se cierra.
 set -e
 V=/tmp/vista
-adb install -r app/build/outputs/apk/release/app-release.apk
+A=app/build/outputs/apk
+if $(ls -d $ANDROID_HOME/build-tools/*/ | tail -1)aapt dump xmltree $A/telefono/release/app-telefono-release.apk AndroidManifest.xml | grep -i NOTIFICATION; then
+  echo "La versión del teléfono no tiene que pedir acceso a notificaciones"; exit 1
+fi
+adb logcat -c
+adb install -r $A/telefono/release/app-telefono-release.apk
+adb shell pm grant ar.launcherauto android.permission.ACCESS_FINE_LOCATION
+adb shell am start -W -n ar.launcherauto/.Principal
+sleep 5
+adb shell am broadcast -a com.spotify.music.metadatachanged --es track "Tema" --es artist "Prueba" --ei length 200000
+adb shell am broadcast -a com.spotify.music.playbackstatechanged --ez playing true --ei playbackPosition 60000
+sleep 3
+adb exec-out screencap -p > $V/android-telefono.png
+adb shell pidof ar.launcherauto
+adb logcat -d | grep "Process: ar.launcherauto" && exit 1
+adb install -r $A/estereo/release/app-estereo-release.apk
 adb shell pm grant ar.launcherauto android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant ar.launcherauto android.permission.ACCESS_COARSE_LOCATION
 adb shell settings put secure location_mode 3

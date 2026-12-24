@@ -88,7 +88,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk launcher-auto.apk
-          gh release create "v0.2.${{ github.run_number }}" launcher-auto.apk --target "${{ github.sha }}" \
-            --title "Launcher del auto 0.2.${{ github.run_number }}" \
-            --notes "Bajá launcher-auto.apk y abrilo para instalarlo. Calles: © colaboradores de OpenStreetMap, licencia ODbL."
+          cp app/build/outputs/apk/telefono/release/app-telefono-release.apk launcher-telefono.apk
+          cp app/build/outputs/apk/estereo/release/app-estereo-release.apk launcher-estereo.apk
+          gh release create "v0.3.${{ github.run_number }}" launcher-telefono.apk launcher-estereo.apk --target "${{ github.sha }}" \
+            --title "Launcher del auto 0.3.${{ github.run_number }}" \
+            --notes "Para el teléfono, bajá launcher-telefono.apk. Para la pantalla del auto, launcher-estereo.apk. Calles: © colaboradores de OpenStreetMap, licencia ODbL."

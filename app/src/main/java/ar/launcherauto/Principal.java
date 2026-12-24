@@ -56,8 +56,8 @@ public final class Principal extends Activity implements LocationListener {
     private static final int[] TONO = {0xFFF5A623, 0xFF4DA3FF, 0xFF2EC9C0, 0xFF57CF6B, 0xFFFF6257, 0xFFA98BFF, 0xFFFF7FB8, 0xFFC3CCD4};
     private static final String[] CUEROS = {"Negro", "Bordó", "Marrón", "Azul noche", "Gris", "Suela", "Verde inglés", "Crema"};
     private static final int[] CUERO = {0xFF24262A, 0xFF4A1620, 0xFF3D2A20, 0xFF18243C, 0xFF4A4E55, 0xFF8A5230, 0xFF17352B, 0xFFCFC3AE};
-    private static final String[] METALES = {"Grafito", "Plata", "Negro", "Champán", "Bronce", "Azul acero"};
-    private static final int[] METAL = {0xFF565C64, 0xFFB9BEC5, 0xFF2A2D32, 0xFFB5A68C, 0xFF7A5C42, 0xFF46586E};
+    private static final String[] METALES = {"Grafito", "Plata", "Negro", "Champán", "Bronce", "Azul acero", "Aluminio natural"};
+    private static final int[] METAL = {0xFF565C64, 0xFFB9BEC5, 0xFF2A2D32, 0xFFB5A68C, 0xFF7A5C42, 0xFF46586E, 0xFFA9AFB6};
     private static final String[] MAPAS = {"Claro", "Oscuro", "Automático: claro de día, oscuro de noche"};
     private static final String[] ZOOMS = {"Más cerca", "Normal", "Más lejos", "Mucho más lejos"};
     private static final double[] ZOOM = {.72, 1, 1.35, 1.8};
@@ -123,6 +123,7 @@ public final class Principal extends Activity implements LocationListener {
         cargarBotones(); // por si se instaló o sacó alguna app
         pantalla.andar(true);
         reloj.post(cadaSegundo);
+        musica.escuchar(true);
         escucharGps();
     }
 
@@ -131,6 +132,7 @@ public final class Principal extends Activity implements LocationListener {
         if (pantalla == null) return;
         pantalla.andar(false);
         reloj.removeCallbacks(cadaSegundo);
+        musica.escuchar(false);
         gps.removeUpdates(this);
         guardarLugar();
     }
@@ -228,7 +230,7 @@ public final class Principal extends Activity implements LocationListener {
         if (i == Motor.AJUSTES) { ajustes(); return; }
         if (i > Motor.AJUSTES) {
             if (i != Motor.CANCION) musica.tecla(i == Motor.ANTERIOR ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : i == Motor.PAUSA ? KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE : KeyEvent.KEYCODE_MEDIA_NEXT);
-            else if (musica.permiso()) musica.abrir();
+            else if (musica.permiso() || musica.haySpotify()) musica.abrir();
             else pedirMusica();
             reloj.postDelayed(this::actualizarEstado, 350);
             return;
@@ -287,7 +289,7 @@ public final class Principal extends Activity implements LocationListener {
                 case 1: elegir("tono", "Detalles y separadores", TONOS, TONO, 0); break;
                 case 2: elegir("costura", "Costuras", TONOS, TONO, 0); break;
                 case 3: elegir("cuero", "Cuero", CUEROS, CUERO, 0); break;
-                case 4: elegir("metal", "Aluminio", METALES, METAL, 0); break;
+                case 4: elegir("metal", "Aluminio", METALES, METAL, 6); break;
                 case 5: elegir("mapa", "Mapa", MAPAS, null, 0); break;
                 case 6: elegir("zoom", "Distancia del mapa", ZOOMS, null, 1); break;
                 case 7:
@@ -315,7 +317,7 @@ public final class Principal extends Activity implements LocationListener {
         motor.detalle = TONO[indice("tono", TONO.length, 0)];
         motor.costura = TONO[indice("costura", TONO.length, 0)];
         motor.cuero = CUERO[indice("cuero", CUERO.length, 0)];
-        motor.metal = METAL[indice("metal", METAL.length, 0)];
+        motor.metal = METAL[indice("metal", METAL.length, 6)];
         motor.lejania = ZOOM[indice("zoom", ZOOM.length, 1)];
         motor.relieve = datos.getBoolean("relieve", true);
         pantalla.rehacerFondo();
@@ -349,6 +351,12 @@ public final class Principal extends Activity implements LocationListener {
     private void pedirMusica() {
         if (musica.permiso()) {
             Toast.makeText(this, "La música ya está conectada. Poné una canción y aparece sola.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!musica.conPermiso) {
+            mostrar(new AlertDialog.Builder(this).setTitle("Conectar la música")
+                    .setMessage("Esta es la versión para el teléfono: muestra la canción de Spotify, sin la tapa del disco. La versión del auto muestra también la tapa.\n\nEn Spotify, entrá a la configuración, buscá \"Estado de transmisión del dispositivo\" y activalo. Después cambiá de canción.")
+                    .setNegativeButton("Listo", null).setPositiveButton("Abrir Spotify", (d, w) -> musica.abrir()));
             return;
         }
         mostrar(new AlertDialog.Builder(this).setTitle("Conectar la música")

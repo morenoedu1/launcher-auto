@@ -1,8 +1,12 @@
 package ar.launcherauto;
 
+import android.annotation.SuppressLint;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
@@ -24,8 +28,50 @@ final class Musica {
 
     Musica(Context c) {
         this.c = c;
-        escucha = new ComponentName(c, EscuchaMusica.class);
+        escucha = new ComponentName(c, "ar.launcherauto.EscuchaMusica");
+        boolean hay = true;
+        try {
+            c.getPackageManager().getServiceInfo(escucha, 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            hay = false;
+        }
+        conPermiso = hay;
     }
+
+    /** Falso en la versión del teléfono, que no pide el acceso a notificaciones. */
+    final boolean conPermiso;
+
+    // Spotify avisa por su cuenta qué suena, sin permisos, si está activado en su configuración
+    private static final String SPOTIFY = "com.spotify.music";
+    private String tema, autor = "";
+    private boolean toca, escuchando;
+    private int largoMs, posMs;
+    private long cuando;
+    private final BroadcastReceiver avisos = new BroadcastReceiver() {
+        @Override public void onReceive(Context x, Intent i) {
+            if (i.hasExtra("track")) {
+                tema = i.getStringExtra("track");
+                autor = i.getStringExtra("artist");
+                largoMs = i.getIntExtra("length", 0);
+            }
+            if (i.hasExtra("playing")) toca = i.getBooleanExtra("playing", false);
+            if (i.hasExtra("playbackPosition")) posMs = i.getIntExtra("playbackPosition", 0);
+            else if (i.hasExtra("track")) posMs = 0;
+            cuando = SystemClock.elapsedRealtime();
+        }
+    };
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    void escuchar(boolean si) {
+        if (conPermiso || si == escuchando) return;
+        escuchando = si;
+        if (!si) { c.unregisterReceiver(avisos); return; }
+        IntentFilter f = new IntentFilter(SPOTIFY + ".metadatachanged");
+        f.addAction(SPOTIFY + ".playbackstatechanged");
+        c.registerReceiver(avisos, f);
+    }
+
+    boolean haySpotify() { return tema != null; }
 
     boolean permiso() {
         try {
@@ -50,8 +96,16 @@ final class Musica {
         try {
             for (MediaController k : sesiones()) if (actual == null || suena(k) && !suena(actual)) actual = k;
         } catch (SecurityException e) {
+            if (tema != null) {
+                m.cancion = tema;
+                m.artista = autor == null ? "" : autor;
+                m.sonando = toca;
+                m.avance = largoMs > 0 ? Math.max(0, Math.min(1, (posMs + (toca ? SystemClock.elapsedRealtime() - cuando : 0)) / (double) largoMs)) : -1;
+                p.disco = null;
+                return;
+            }
             m.cancion = "Conectar la música";
-            m.artista = "Tocá acá para ver la canción y la tapa";
+            m.artista = conPermiso ? "Tocá acá para ver la canción y la tapa" : "Tocá acá para ver la canción";
             m.sonando = ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).isMusicActive();
             m.avance = -1;
             p.disco = null;
@@ -100,8 +154,7 @@ final class Musica {
 
     /** Abre la app que está sonando. */
     void abrir() {
-        if (actual == null) return;
-        Intent i = c.getPackageManager().getLaunchIntentForPackage(actual.getPackageName());
+        Intent i = c.getPackageManager().getLaunchIntentForPackage(actual == null ? SPOTIFY : actual.getPackageName());
         if (i != null) c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 }

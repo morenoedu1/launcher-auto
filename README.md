@@ -6,7 +6,7 @@ guardadas en el instalador, sin internet.
 
 ## Instalar
 
-En **Releases**, bajá `launcher-auto.apk` y abrilo. Cada versión nueva se instala encima de la anterior.
+En **Releases**, bajá `launcher-telefono.apk` para el teléfono o `launcher-estereo.apk` para la pantalla del auto, y abrilo. Cada versión nueva se instala encima de la anterior.
 
 ## Cómo está armado
 

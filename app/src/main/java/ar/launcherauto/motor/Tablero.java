@@ -91,20 +91,43 @@ final class Tablero {
         return o;
     }
 
-    /** Aluminio cepillado a lo ancho. */
-    static int[] metal(int color, int w, int h) {
+    private static int[] guardado, cueroGuardado;
+    private static int deColor, cueroDeColor;
+
+    private static double campana(double x, double c, double w) { return Math.exp(-(x - c) * (x - c) / (w * w)); }
+
+    /** Aluminio cepillado del tamaño de la pantalla, con los reflejos que hace la luz al cruzar el cepillado. */
+    static synchronized int[] metal(int color) {
+        if (guardado != null && deColor == color) return guardado;
+        final int w = 1280, h = 720;
         Random z = new Random(3);
         int[] o = new int[w * h];
+        // los reflejos corren apenas inclinados; se calculan una vez por columna
+        double[] reflejo = new double[w + 300];
+        for (int u = 0; u < reflejo.length; u++)
+            reflejo[u] = .74 + .62 * campana(u, 215, 62) + .30 * campana(u, 345, 34) + .22 * campana(u, 95, 26) - .10 * campana(u, 285, 30);
+        double brillo = luz(color) > .5 ? 1.5 : .55; // en los tonos oscuros las letras son blancas
+        float[] t = new float[w];
         for (int y = 0; y < h; y++) {
-            float f = z.nextFloat() - .5f, a = 0;
-            float[] t = new float[w];
-            for (int v = 0; v < 2; v++) for (int x = 0; x < w; x++) t[x] = a = a * .985f + (z.nextFloat() - .5f) * .17f;
+            float fila = (z.nextFloat() - .5f) * .16f + (z.nextInt(9) == 0 ? (z.nextFloat() - .5f) * .2f : 0), a = 0, b = 0;
             for (int x = 0; x < w; x++) {
-                float q = x < 40 ? t[x] * x / 40 + t[w - 1] * (40 - x) / 40 : t[x];
-                o[y * w + x] = tono(color, 1 + .1 * f + .1 * q);
+                a = a * .985f + (z.nextFloat() - .5f) * .035f; // vetas largas
+                b = b * .86f + (z.nextFloat() - .5f) * .07f;   // vetas cortas
+                t[x] = fila + a + b;
+            }
+            for (int x = 0; x < w; x++) {
+                int u = (int) ((x < 640 ? x : w - 1 - x) + y * .3f);
+                double k = reflejo[u] * (1 + t[x]);
+                o[y * w + x] = k > 1 ? Motor.mezcla(color, 0xFFFFFFFF, Math.min(.9, (k - 1) * brillo)) : tono(color, k);
             }
         }
-        return o;
+        deColor = color;
+        return guardado = o;
+    }
+
+    private static synchronized int[] cueroListo(int color) {
+        if (cueroGuardado == null || cueroDeColor != color) { cueroGuardado = cuero(color, 256); cueroDeColor = color; }
+        return cueroGuardado;
     }
 
     /** Hilera de puntadas a lo largo de una línea, sobre una costura hundida. */
@@ -163,14 +186,14 @@ final class Tablero {
     static void fondo(Lienzo g, Motor m, float x0, float y0, float x1, float y1) {
         g.empezar();
         g.mover(x0, y0); g.linea(x1, y0); g.linea(x1, y1); g.linea(x0, y1); g.cerrar();
-        g.pintarTextura(cuero(m.cuero, 256), 256, 256);
+        g.pintarTextura(cueroListo(m.cuero), 256, 256);
         g.pintar(0x1CFFFFFF, 0x00FFFFFF, y0, 300);
         g.pintar(0x00000000, 0x66000000, 300, y1);
         for (int i = 0; i < 9; i++) g.ovalo(CX, CY + 7, ARO + 22 - i * 2.4f, ARO + 22 - i * 2.4f, 0x16000000);
 
         costura(g, costuraPlaca(false), false, m.costura);
         costura(g, costuraPlaca(true), false, m.costura);
-        int[] metal = metal(m.metal, 512, 256);
+        int[] metal = metal(m.metal);
         for (int i = 0; i < 4; i++) placa(g, m, i % 2 == 1, i < 2 ? Y0 : Z0, i < 2 ? Y1 : Z1, metal);
         costura(g, circulo(ARO + 13), true, m.costura);
         aro(g, m);
@@ -193,7 +216,7 @@ final class Tablero {
         float ax = Motor.BOTON[6][0], ay = Motor.BOTON[6][1];
         g.ovalo(ax, ay + 3, 31, 31, 0x80000000);
         disco(g, ax, ay, 29, m.metal);
-        g.ovalo(ax, ay, 24, 24, tono(m.metal, .92));
+        g.ovalo(ax, ay, 24, 24, tono(m.metal, .96));
         for (int i = -1; i < 2; i++) {
             g.raya(ax - 12, ay + i * 9, ax + 12, ay + i * 9, 2.6f, tinta);
             g.ovalo(ax + (i == 0 ? 5 : -5), ay + i * 9, 4, 4, tinta);
@@ -201,14 +224,32 @@ final class Tablero {
     }
 
     private static void placa(Lienzo g, Motor m, boolean der, float y0, float y1, int[] metal) {
-        for (int i = 3; i > 0; i--) { trazar(g, placa(der, y0 + 2, y1 + 2, i * 1.7f)); g.pintar(0x40000000); }
+        for (int i = 5; i > 0; i--) { trazar(g, placa(der, y0 + 4, y1 + 4, i * 1.8f)); g.pintar(0x38000000); }
+        // canto pulido: arriba agarra la luz, abajo queda en sombra
         trazar(g, placa(der, y0, y1, 0));
-        g.pintar(Motor.mezcla(m.metal, 0xFFFFFFFF, .5), tono(m.metal, .5), y0, y1);
-        trazar(g, placa(der, y0, y1, -2));
-        g.pintarTextura(metal, 512, 256);
-        float k = (y1 - y0) * .5f;
-        g.pintar(0x30FFFFFF, 0x00FFFFFF, y0, y0 + k);
-        g.pintar(0x00000000, 0x50000000, y1 - k, y1);
+        g.pintar(Motor.mezcla(m.metal, 0xFFFFFFFF, .85), tono(m.metal, .34), y0, y1);
+        trazar(g, placa(der, y0, y1, -3.2f));
+        g.pintar(tono(m.metal, .42), Motor.mezcla(m.metal, 0xFFFFFFFF, .55), y0, y1);
+        trazar(g, placa(der, y0, y1, -4.4f));
+        g.pintarTextura(metal, 1280, 720);
+        float k = (y1 - y0) * .4f;
+        g.pintar(0x3CFFFFFF, 0x00FFFFFF, y0, y0 + k);
+        g.pintar(0x00000000, 0x4A000000, y1 - k, y1);
+        if (y1 - y0 > 200) for (int i = 0; i < 2; i++) tornillo(g, m, der ? 2 * CX - 57 : 57, i == 0 ? y0 + 23 : y1 - 23, 20 + i * 35);
+    }
+
+    /** Tornillo Allen. */
+    private static void tornillo(Lienzo g, Motor m, float x, float y, double giro) {
+        g.ovalo(x, y + 1.5f, 10, 10, 0x90000000);
+        disco(g, x, y, 8.5f, Motor.mezcla(m.metal, 0xFFFFFFFF, .2));
+        g.empezar();
+        for (int i = 0; i < 6; i++) {
+            double a = Math.toRadians(giro + i * 60);
+            float px = (float) (x + 4.4 * Math.cos(a)), py = (float) (y + 4.4 * Math.sin(a));
+            if (i == 0) g.mover(px, py); else g.linea(px, py);
+        }
+        g.cerrar();
+        g.pintar(0xFF15171A);
     }
 
     private static void separador(Lienzo g, Motor m, boolean der, float y) {
@@ -228,18 +269,21 @@ final class Tablero {
             g.linea((float) (x + r * Math.cos(a)), (float) (y + r * Math.sin(a)));
             g.linea((float) (x + r * Math.cos(b)), (float) (y + r * Math.sin(b)));
             g.cerrar();
-            double k = .84 + .42 * Math.cos(2 * a + 1.2) + .16 * Math.cos(4 * a + .4);
-            g.pintar(k > 1 ? Motor.mezcla(color, 0xFFFFFFFF, Math.min(.75, (k - 1) * 1.35)) : tono(color, k));
+            double k = .86 + .5 * Math.cos(2 * a + 1.2) + .2 * Math.cos(4 * a + .4) + .1 * Math.cos(10 * a);
+            g.pintar(k > 1 ? Motor.mezcla(color, 0xFFFFFFFF, Math.min(.92, (k - 1) * 1.6)) : tono(color, k));
         }
     }
 
     private static void aro(Lienzo g, Motor m) {
-        disco(g, CX, CY, ARO, Motor.mezcla(m.metal, 0xFFFFFFFF, .16));
+        disco(g, CX, CY, ARO, Motor.mezcla(m.metal, 0xFFFFFFFF, .2));
         Random z = new Random(5);
-        for (float r = 311; r < ARO - 1; r += 1.3f) g.arco(CX, CY, r, 1, 0, 360, (int) (z.nextFloat() * 34) << 24 | (z.nextBoolean() ? 0xFFFFFF : 0));
+        for (float r = 311; r < ARO - 1; r += 1.3f) g.arco(CX, CY, r, 1, 0, 360, (int) (z.nextFloat() * 52) << 24 | (z.nextBoolean() ? 0xFFFFFF : 0));
         g.arco(CX, CY, ARO - 1, 2, 180, 180, 0x99FFFFFF);
         g.arco(CX, CY, ARO - 1, 2, 0, 180, 0x99000000);
-        g.arco(CX, CY, 312, 2, 0, 180, 0x80FFFFFF);
+        // chaflán pulido en el medio del aro
+        g.arco(CX, CY, 334, 2.4f, 0, 360, 0x70000000);
+        g.arco(CX, CY, 332, 1.6f, 0, 360, 0xA0FFFFFF);
+        g.arco(CX, CY, 312, 2, 0, 180, 0xC0FFFFFF);
         g.arco(CX, CY, 312, 2, 180, 180, 0x99000000);
         g.ovalo(CX, CY, 310, 310, 0xFF0B0D10);
     }

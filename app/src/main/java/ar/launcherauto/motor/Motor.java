@@ -22,7 +22,7 @@ public final class Motor {
         BOTON[6][1] = 44;
     }
 
-    public int auto = 0xFF1C3F7C, detalle = 0xFFF5A623, costura = 0xFFF5A623, cuero = 0xFF24262A, metal = 0xFF565C64;
+    public int auto = 0xFF1C3F7C, detalle = 0xFFF5A623, costura = 0xFFF5A623, cuero = 0xFF24262A, metal = 0xFFA9AFB6;
     /** 0 claro, 1 oscuro. */
     public double noche;
     public boolean relieve = true;
