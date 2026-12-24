@@ -1,5 +1,6 @@
 --------- beginning of main
 --------- beginning of system
-12-24 12:21:18.502  3276  3276 W Radares : Sin voz en español: aviso con pitidos
-12-24 12:21:40.777  3276  3276 I Radares : aviso: Radar a 500 metros. Máxima 60.
-12-24 12:21:52.778  3276  3276 I Radares : aviso: Bajá la velocidad. Máxima 60.
+12-24 13:02:32.304  3424  3424 W Radares : Sin voz en español: aviso con pitidos
+12-24 13:02:53.104  3424  3424 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+12-24 13:03:05.104  3424  3424 I Radares : aviso: Radar a 200 metros. Bajá la velocidad.
+12-24 13:03:11.106  3424  3424 I Radares : aviso: Bajá la velocidad. Radar a 50 metros.
