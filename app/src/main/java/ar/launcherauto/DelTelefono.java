@@ -106,7 +106,7 @@ final class DelTelefono {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress(d, PUERTO), 1500);
             s.setSoTimeout(4000);
-            s.getOutputStream().write("GET " + que + " HTTP/1.0\r\nHost: launcher\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+            s.getOutputStream().write(("GET " + que + " HTTP/1.0\r\nHost: launcher\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] t = new byte[8192];
             InputStream e = s.getInputStream();
