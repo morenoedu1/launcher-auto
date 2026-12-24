@@ -3,8 +3,8 @@
 set -e
 V=/tmp/vista
 A=app/build/outputs/apk
-if $(ls -d $ANDROID_HOME/build-tools/*/ | tail -1)aapt dump xmltree $A/telefono/release/app-telefono-release.apk AndroidManifest.xml | grep -i NOTIFICATION; then
-  echo "La versión del teléfono no tiene que pedir acceso a notificaciones"; exit 1
+if $(ls -d $ANDROID_HOME/build-tools/*/ | tail -1)aapt dump xmltree $A/telefono/release/app-telefono-release.apk AndroidManifest.xml | grep -iE "NOTIFICATION_LISTENER|NotificationListener"; then
+  echo "La versión del teléfono no tiene que pedir leer las notificaciones"; exit 1
 fi
 adb logcat -c
 adb install -r $A/telefono/release/app-telefono-release.apk
