@@ -1,0 +1,5 @@
+--------- beginning of main
+12-24 20:24:59.201  4272  4272 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+12-24 20:25:11.202  4272  4272 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
+12-24 20:25:18.203  4272  4272 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
+12-24 20:25:22.205  4272  4272 I Radares : pregunta: ¿Sigue ahí el radar?
