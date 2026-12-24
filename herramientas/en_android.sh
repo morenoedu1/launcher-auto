@@ -28,7 +28,7 @@ adb shell pm grant $APP android.permission.ACCESS_COARSE_LOCATION
 adb shell settings put secure location_mode 3
 adb logcat -c
 (while true; do adb emu geo fix -61.9688 -33.7456 >/dev/null 2>&1; sleep 1; done) & G=$!
-trap 'kill $G; adb logcat -d > /tmp/vista/registro.txt' EXIT
+trap 'kill $G || true; adb logcat -d > /tmp/vista/registro.txt' EXIT
 adb shell am start -W -n $APP/.Lista; sleep 3
 adb exec-out screencap -p > $S/1-inicio.png
 tocar "Agregar radar"; adb exec-out screencap -p > $S/2-lado.png
@@ -76,5 +76,12 @@ adb logcat -d -s Radares | tee $S/avisos.txt
 [ "$(grep -c 'aviso: Radar a' $S/avisos.txt)" = 1 ]
 [ "$(grep -c 'aviso: Bajá la velocidad. Máxima 60' $S/avisos.txt)" = 1 ]
 adb shell am start -W -n $APP/.Lista; sleep 2; tocar "Avisos por voz"; sleep 2
-! adb shell dumpsys activity services $APP | grep -q "ServiceRecord.*Avisos"
-! adb logcat -d | grep -A15 "FATAL EXCEPTION"
+anda() { adb shell dumpsys activity services $APP | grep -q "ServiceRecord.*Avisos"; }
+if anda; then echo "No se apagó"; exit 1; fi
+# Con el permiso "todo el tiempo", después de actualizar la app se prende sola.
+tocar "Avisos por voz"; anda
+adb shell pm grant $APP android.permission.ACCESS_BACKGROUND_LOCATION
+adb shell input keyevent HOME
+adb install -r app/build/outputs/apk/release/app-release.apk; sleep 8
+anda
+if adb logcat -d | grep -A15 "FATAL EXCEPTION"; then exit 1; fi
