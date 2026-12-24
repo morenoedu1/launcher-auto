@@ -48,7 +48,7 @@ public final class Radares extends Service implements LocationListener {
     private long movido;
     private boolean lento, alarma;
     private int cargados = -1;
-    private long pedidos;
+    private long pedidos = -400000; // que el primero salga aunque el equipo recién arranque
     private static double[] adelante;
     private static long cuando;
 
@@ -62,6 +62,7 @@ public final class Radares extends Service implements LocationListener {
     static void prender(Context c) {
         anotar(c, true);
         revisar(c);
+        DelTelefono.pedir(c); // con los radares al día, y el teléfono callado desde ya
     }
 
     static void apagar(Context c) {
