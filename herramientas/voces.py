@@ -24,7 +24,7 @@ def letras(n):
 # varias maneras de decirlo: gana la que mejor sale
 FRASES = {
     "empezamos": ["Empezamos el viaje.", "Listo, empezamos."],
-    "llegaste": ["Llegaste a destino.", "Llegamos a destino."],
+    "llegaste": ["Ya llegaste a destino.", "Llegamos a destino.", "Estás en tu destino."],
     "recalculando": ["Buscando otro camino."],
     "y_despues": ["Y después,"],
     "en_1000": ["En un kilómetro,"],
@@ -43,7 +43,7 @@ FRASES = {
     # avisos de radares
     "prendidos": ["Avisos de radares prendidos.", "Avisos de radar prendidos.", "Radares prendidos."],
     "baja": ["Bajá la velocidad."],
-    **{f"radar_{n}": [f"Radar a {letras(n)} metros.", f"Atención, radar a {letras(n)} metros.", f"Hay un radar a {letras(n)} metros."] for n in range(50, 550, 50)},
+    **{f"radar_{n}": [f"Control de radar a {letras(n)} metros.", f"Aviso de radar, a {letras(n)} metros.", f"Hay un radar a {letras(n)} metros.", f"Control de velocidad a {letras(n)} metros."] for n in range(50, 550, 50)},
     **{f"camara_{n}": [f"Cámara a {letras(n)} metros.", f"Hay una cámara a {letras(n)} metros."] for n in range(50, 550, 50)},
     **{f"maxima_{n}": [f"Máxima, {letras(n)}.", f"La máxima es {letras(n)}."] for n in range(20, 140, 10)},
 }
@@ -62,7 +62,7 @@ if __name__ == "__main__":
     oido = whisper.load_model("small")
     for n, textos in FRASES.items():
         mejor = -1
-        for toma in range(15):
+        for toma in range(24):
             t = textos[toma % len(textos)]
             with wave.open("/tmp/f.wav", "wb") as w:
                 voz.synthesize_wav(t, w, syn_config=SynthesisConfig(length_scale=1.05 + .05 * (toma % 4), noise_scale=.3 + .1 * (toma % 5), noise_w_scale=.5))
@@ -70,6 +70,9 @@ if __name__ == "__main__":
                             "-ar", "24000", "-ac", "1", "-c:a", "libvorbis", "-q:a", "3", "/tmp/f.ogg"], check=True)
             oyo = oido.transcribe("/tmp/f.ogg", language="es", fp16=False)["text"]
             p = difflib.SequenceMatcher(None, llano(t), llano(oyo)).ratio()
+            # a esta voz le cuesta la erre del comienzo: si no se entiende "radar", esa toma no sirve
+            if "radar" in t.lower() and "radar" not in llano(oyo).split():
+                p -= .3
             if p > mejor:
                 mejor, que = p, f"{t} -> {oyo.strip()}"
                 subprocess.run(["cp", "/tmp/f.ogg", f"{sys.argv[2]}/{n}.ogg"], check=True)
