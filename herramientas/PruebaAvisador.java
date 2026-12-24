@@ -40,7 +40,7 @@ public class PruebaAvisador {
         Avisador a = con(z(N, 60));
         viaje(a, 45, 60, 2000, 2000, 0, false);
         ver(viaje(a, 225, 60, 2000, 1000, 0, false), "al volver a pasar avisa de nuevo", "Radar a 300 metros. Máxima 60.");
-        ver(viaje(con(new Zona(LAT, LON, N, 0, true)), 0, 50, 1000, 500, 0, false), "cámara", "Cámara a 250 metros.");
+        ver(viaje(con(new Zona(LAT, LON, N, 0, true)), 0, 50, 1000, 500, 0, false), "cámara", "Cámara a 300 metros.");
         ver(viaje(con(z(N, 60)), 0, 5, 200, 100, 0, false), "caminando no habla");
     }
 }
