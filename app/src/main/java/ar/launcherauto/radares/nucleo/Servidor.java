@@ -16,24 +16,25 @@ import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** HTTP mínimo y de sólo lectura: GET /radares.json, y sólo para la red local. Sin Android, para probarlo en una PC. */
+/** HTTP mínimo, sólo para la red local: GET /radares.json y GET /avisar. Sin Android, para probarlo en una PC. */
 public final class Servidor {
     public static final int PUERTO = 47321;
-    private static final String RUTA = "/radares.json";
+    private static final String RUTA = "/radares.json", AVISAR = "/avisar";
     private static final int MAX_PEDIDO = 8192, ESPERA = 5000, REINTENTO = 5000;
 
     private final int puerto;
     private final Callable<String> json;
-    private final Runnable alEntregar;
+    private final Runnable alEntregar, alAvisar;
     private final ExecutorService hilos = new ThreadPoolExecutor(0, 4, 10, TimeUnit.SECONDS, new SynchronousQueue<>());
     private ServerSocket escucha;
     private boolean cerrado;
 
-    /** json se pide en otro hilo, en cada pedido. alEntregar se llama, también en otro hilo, si se mandó completo. */
-    public Servidor(int puerto, Callable<String> json, Runnable alEntregar) {
+    /** json se pide en otro hilo, en cada pedido. alEntregar se llama, también en otro hilo, si se mandó completo. alAvisar, antes de contestar. */
+    public Servidor(int puerto, Callable<String> json, Runnable alEntregar, Runnable alAvisar) {
         this.puerto = puerto;
         this.json = json;
         this.alEntregar = alEntregar;
+        this.alAvisar = alAvisar;
     }
 
     public void abrir() {
@@ -100,10 +101,13 @@ public final class Servidor {
             if (pedido == null) return;
             int fin = pedido[1].indexOf('?');
             String ruta = fin < 0 ? pedido[1] : pedido[1].substring(0, fin);
-            if (!ruta.equals(RUTA)) {
+            if (!ruta.equals(RUTA) && !ruta.equals(AVISAR)) {
                 mandar(c, "404 Not Found", "", "{\"error\":\"no existe\"}");
             } else if (!pedido[0].equals("GET")) {
                 mandar(c, "405 Method Not Allowed", "Allow: GET\r\n", "{\"error\":\"solo lectura\"}");
+            } else if (ruta.equals(AVISAR)) {
+                alAvisar.run();
+                mandar(c, "200 OK", "", "{\"ok\":true}");
             } else {
                 String cuerpo;
                 try {

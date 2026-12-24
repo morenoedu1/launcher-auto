@@ -139,6 +139,10 @@ public class Avisos extends Service implements LocationListener {
             ultimoPedido = SystemClock.elapsedRealtime();
             Log.i("Radares", "el estéreo pidió los radares");
             reloj.post(this::revisarSilencio);
+        }, () -> {
+            ultimoPedido = -1; // Como si nunca hubiera pedido: vuelve a sonar ya.
+            Log.i("Radares", "el estéreo pidió que avise el teléfono");
+            reloj.post(this::revisarSilencio);
         });
         servidor.abrir();
         seguir(PARADA);

@@ -123,6 +123,14 @@ adb shell input keyevent HOME
 viaje
 adb logcat -d -s Radares > $S/callado.txt; cat $S/callado.txt
 [ "$(grep -c ' callado: .*50 metros\|callado: .*00 metros' $S/callado.txt)" = 3 ]
+# /avisar corta el silencio en el acto, con el ajuste prendido.
+curl -sS -m 10 -o /dev/null $URL/radares.json
+curl -sS -m 10 -o /dev/null -w '%{http_code}' $URL/avisar | grep -qx 200
+sleep 20
+viaje
+adb logcat -d -s Radares > $S/avisar.txt; cat $S/avisar.txt
+[ "$(grep -c ' aviso: ' $S/avisar.txt)" = 3 ]
+if grep 'callado:' $S/avisar.txt; then echo "Siguió callado después de /avisar"; exit 1; fi
 # Con el ajuste apagado, suena aunque el estéreo haya pedido.
 adb shell am start -W -n $APP/.Lista; sleep 2; tocar "Callarse si"
 adb shell input keyevent HOME; sleep 20

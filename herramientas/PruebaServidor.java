@@ -31,12 +31,12 @@ public class PruebaServidor {
             ver(!local(ip), "rechaza " + ip);
 
         try (ServerSocket libre = new ServerSocket(0)) { puerto = libre.getLocalPort(); }
-        AtomicInteger entregas = new AtomicInteger();
+        AtomicInteger entregas = new AtomicInteger(), avisar = new AtomicInteger();
         String[] cuerpo = {"{\"nota\":\"ñandú\"}"};
         Servidor s = new Servidor(puerto, () -> {
             if (cuerpo[0] == null) throw new IOException("roto");
             return cuerpo[0];
-        }, entregas::incrementAndGet);
+        }, entregas::incrementAndGet, avisar::incrementAndGet);
         s.abrir();
         Thread.sleep(300);
         String host = " HTTP/1.1\r\nHost: x\r\n\r\n";
@@ -48,6 +48,12 @@ public class PruebaServidor {
             ver(pedir("GET " + ruta + host).startsWith("HTTP/1.1 404 "), "404 en " + ruta);
         ver(pedir("POST /otra" + host).startsWith("HTTP/1.1 404 "), "404 en otra ruta con POST");
         ver(pedir("POST /radares.json" + host).startsWith("HTTP/1.1 405 "), "no deja escribir");
+        ver(avisar.get() == 0, "nada de eso toca el silencio");
+        r = pedir("GET /avisar" + host);
+        ver(r.startsWith("HTTP/1.1 200 OK\r\n") && avisar.get() == 1, "200 en /avisar, y ya está hecho al contestar");
+        ver(entregas.get() == 1, "/avisar no cuenta como pedido de radares");
+        ver(pedir("POST /avisar" + host).startsWith("HTTP/1.1 405 ") && avisar.get() == 1, "/avisar sólo con GET");
+        ver(pedir("GET /avisar/" + host).startsWith("HTTP/1.1 404 ") && avisar.get() == 1, "404 en /avisar/");
         ver(pedir("cualquier cosa\r\n\r\n").isEmpty(), "corta si no es HTTP");
         long t = System.nanoTime();
         ver(pedir("GET /rad").isEmpty() && System.nanoTime() - t < 7e9, "corta al que se queda colgado");
@@ -65,7 +71,7 @@ public class PruebaServidor {
         // Si el puerto está ocupado, espera a que se libere.
         cuerpo[0] = "{}";
         ServerSocket otro = new ServerSocket(puerto);
-        Servidor s2 = new Servidor(puerto, () -> "{}", () -> { });
+        Servidor s2 = new Servidor(puerto, () -> "{}", () -> { }, () -> { });
         s2.abrir();
         Thread.sleep(300);
         otro.close();
