@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.AssetFileDescriptor;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -22,8 +23,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.ArrayAdapter;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.EOFException;
@@ -32,6 +38,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -47,6 +54,13 @@ public final class Principal extends Activity implements LocationListener {
     private static final int[] AUTO = {0xFF1C3F7C, 0xFF4F9BD9, 0xFFDFE4E8, 0xFF8D979F, 0xFF23272C, 0xFFB3231F, 0xFF1F6B4A, 0xFFD9661F};
     private static final String[] TONOS = {"Miel", "Azul", "Turquesa", "Verde", "Rojo", "Violeta", "Rosa", "Plata"};
     private static final int[] TONO = {0xFFF5A623, 0xFF4DA3FF, 0xFF2EC9C0, 0xFF57CF6B, 0xFFFF6257, 0xFFA98BFF, 0xFFFF7FB8, 0xFFC3CCD4};
+    private static final String[] CUEROS = {"Negro", "Bordó", "Marrón", "Azul noche", "Gris", "Suela", "Verde inglés", "Crema"};
+    private static final int[] CUERO = {0xFF24262A, 0xFF4A1620, 0xFF3D2A20, 0xFF18243C, 0xFF4A4E55, 0xFF8A5230, 0xFF17352B, 0xFFCFC3AE};
+    private static final String[] METALES = {"Grafito", "Plata", "Negro", "Champán", "Bronce", "Azul acero"};
+    private static final int[] METAL = {0xFF565C64, 0xFFB9BEC5, 0xFF2A2D32, 0xFFB5A68C, 0xFF7A5C42, 0xFF46586E};
+    private static final String[] MAPAS = {"Claro", "Oscuro", "Automático: claro de día, oscuro de noche"};
+    private static final String[] ZOOMS = {"Más cerca", "Normal", "Más lejos", "Mucho más lejos"};
+    private static final double[] ZOOM = {.72, 1, 1.35, 1.8};
     /** Apps que se ponen solas la primera vez, si están instaladas. */
     private static final String[] DE_FABRICA = {null, "com.google.android.youtube", "com.spotify.music", "com.google.android.apps.maps", null, null};
     private static final int VERDE = 0xFF8BE0AB, AMBAR = 0xFFFFCA7B;
@@ -57,6 +71,7 @@ public final class Principal extends Activity implements LocationListener {
     private Guia guia;
     private Motor motor;
     private Pantalla pantalla;
+    private Musica musica;
     private AssetFileDescriptor archivo;
     private long ultimaLectura;
     private boolean pidiendo;
@@ -94,9 +109,9 @@ public final class Principal extends Activity implements LocationListener {
         // hasta que el GPS se ubique, mostramos el último lugar (la primera vez, Venado Tuerto)
         guia.ubicar(Double.parseDouble(datos.getString("lat", "-33.7456")), Double.parseDouble(datos.getString("lon", "-61.9688")));
         motor = new Motor(mapa, guia);
-        motor.auto = AUTO[datos.getInt("auto", 0)];
-        motor.acento = TONO[datos.getInt("tono", 0)];
         pantalla = new Pantalla(this, motor, guia, this::tocado);
+        musica = new Musica(this);
+        aplicarAjustes();
         setContentView(pantalla);
         cargarBotones();
     }
@@ -165,6 +180,10 @@ public final class Principal extends Activity implements LocationListener {
     }
 
     private void actualizarEstado() {
+        musica.leer(motor, pantalla.pintor);
+        int m24 = Calendar.getInstance().get(Calendar.HOUR_OF_DAY), mapaElegido = datos.getInt("mapa", 0);
+        motor.noche = mapaElegido == 1 || mapaElegido == 2 && (m24 < 7 || m24 >= 20) ? 1 : 0;
+        motor.fecha = new SimpleDateFormat("EEE d MMM", new Locale("es", "AR")).format(new Date()).replace(".", "").replace(",", "");
         motor.hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
         boolean hay = ultimaLectura > 0 && SystemClock.elapsedRealtime() - ultimaLectura < 5000;
         motor.estado = guia.simula ? "Simulación" : !permiso() ? "Falta permiso de GPS" : !gps.isProviderEnabled(LocationManager.GPS_PROVIDER) ? "GPS apagado" : hay ? "GPS listo" : "Buscando GPS…";
@@ -207,6 +226,13 @@ public final class Principal extends Activity implements LocationListener {
 
     private void tocado(int i, boolean largo) {
         if (i == Motor.AJUSTES) { ajustes(); return; }
+        if (i > Motor.AJUSTES) {
+            if (i != Motor.CANCION) musica.tecla(i == Motor.ANTERIOR ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : i == Motor.PAUSA ? KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE : KeyEvent.KEYCODE_MEDIA_NEXT);
+            else if (musica.permiso()) musica.abrir();
+            else pedirMusica();
+            reloj.postDelayed(this::actualizarEstado, 350);
+            return;
+        }
         String s = datos.getString("boton" + i, i == 4 ? "todas" : null);
         if (largo || motor.nombres[i] == null) elegirApp(i);
         else if ("todas".equals(s)) verTodas();
@@ -253,23 +279,88 @@ public final class Principal extends Activity implements LocationListener {
 
     // ---- ajustes ----
     private void ajustes() {
-        String[] o = {"Color del auto", "Color de la pantalla", "Cambiar un botón", guia.simula ? "Terminar la simulación" : "Simular un paseo", "Acerca del mapa"};
+        String[] o = {"Color del auto", "Detalles y separadores", "Costuras", "Cuero", "Aluminio", "Mapa claro u oscuro", "Distancia del mapa",
+                "Edificios en relieve: " + (motor.relieve ? "sí" : "no"), "Cambiar un botón", "Conectar la música", guia.simula ? "Terminar la simulación" : "Simular un paseo", "Acerca del mapa"};
         mostrar(new AlertDialog.Builder(this).setTitle("Ajustes").setItems(o, (d, w) -> {
-            if (w == 0) color("auto", "Color del auto", AUTOS);
-            else if (w == 1) color("tono", "Color de la pantalla", TONOS);
-            else if (w == 2) mostrar(new AlertDialog.Builder(this).setTitle("¿Qué botón?").setItems(new String[]{"Izquierda, arriba", "Izquierda, medio", "Izquierda, abajo", "Derecha, arriba", "Derecha, medio", "Derecha, abajo"}, (x, i) -> elegirApp(i)));
-            else if (w == 3) simular();
-            else mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
+            switch (w) {
+                case 0: elegir("auto", "Color del auto", AUTOS, AUTO, 0); break;
+                case 1: elegir("tono", "Detalles y separadores", TONOS, TONO, 0); break;
+                case 2: elegir("costura", "Costuras", TONOS, TONO, 0); break;
+                case 3: elegir("cuero", "Cuero", CUEROS, CUERO, 0); break;
+                case 4: elegir("metal", "Aluminio", METALES, METAL, 0); break;
+                case 5: elegir("mapa", "Mapa", MAPAS, null, 0); break;
+                case 6: elegir("zoom", "Distancia del mapa", ZOOMS, null, 1); break;
+                case 7:
+                    datos.edit().putBoolean("relieve", !motor.relieve).apply();
+                    aplicarAjustes();
+                    break;
+                case 8:
+                    mostrar(new AlertDialog.Builder(this).setTitle("¿Qué botón?").setItems(new String[]{"Izquierda, arriba", "Izquierda, medio", "Izquierda, abajo", "Derecha, arriba", "Derecha, medio", "Derecha, abajo"}, (x, i) -> elegirApp(i)));
+                    break;
+                case 9: pedirMusica(); break;
+                case 10: simular(); break;
+                default:
+                    mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles y edificios: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
+            }
         }));
     }
 
-    private void color(String clave, String titulo, String[] nombres) {
-        mostrar(new AlertDialog.Builder(this).setTitle(titulo).setSingleChoiceItems(nombres, datos.getInt(clave, 0), (d, w) -> {
+    private int indice(String clave, int largo, int defecto) {
+        int i = datos.getInt(clave, defecto);
+        return i >= 0 && i < largo ? i : defecto;
+    }
+
+    private void aplicarAjustes() {
+        motor.auto = AUTO[indice("auto", AUTO.length, 0)];
+        motor.detalle = TONO[indice("tono", TONO.length, 0)];
+        motor.costura = TONO[indice("costura", TONO.length, 0)];
+        motor.cuero = CUERO[indice("cuero", CUERO.length, 0)];
+        motor.metal = METAL[indice("metal", METAL.length, 0)];
+        motor.lejania = ZOOM[indice("zoom", ZOOM.length, 1)];
+        motor.relieve = datos.getBoolean("relieve", true);
+        pantalla.rehacerFondo();
+    }
+
+    /** Lista para elegir uno, con una muestra del color. El cambio se ve al instante detrás. */
+    private void elegir(String clave, String titulo, String[] nombres, int[] colores, int defecto) {
+        ArrayAdapter<String> l = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_single_choice, nombres) {
+            @Override public View getView(int i, View v, ViewGroup p) {
+                TextView t = (TextView) super.getView(i, v, p);
+                if (colores != null) {
+                    float d = getResources().getDisplayMetrics().density;
+                    GradientDrawable g = new GradientDrawable();
+                    g.setShape(GradientDrawable.OVAL);
+                    g.setColor(colores[i]);
+                    g.setStroke((int) (2 * d), 0x88FFFFFF);
+                    g.setBounds(0, 0, (int) (32 * d), (int) (32 * d));
+                    t.setCompoundDrawables(g, null, null, null);
+                    t.setCompoundDrawablePadding((int) (16 * d));
+                }
+                return t;
+            }
+        };
+        mostrar(new AlertDialog.Builder(this).setTitle(titulo).setSingleChoiceItems(l, indice(clave, nombres.length, defecto), (d, w) -> {
             datos.edit().putInt(clave, w).apply();
-            motor.auto = AUTO[datos.getInt("auto", 0)];
-            motor.acento = TONO[datos.getInt("tono", 0)];
-            pantalla.rehacerFondo();
+            aplicarAjustes();
+            actualizarEstado();
         }).setPositiveButton("Listo", null));
+    }
+
+    private void pedirMusica() {
+        if (musica.permiso()) {
+            Toast.makeText(this, "La música ya está conectada. Poné una canción y aparece sola.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        mostrar(new AlertDialog.Builder(this).setTitle("Conectar la música")
+                .setMessage("Para mostrar la canción y la tapa del disco, Android pide el permiso de acceso a notificaciones. El launcher sólo lo usa para la música.\n\nEn la pantalla que sigue, buscá \"Launcher del auto\" y activalo.\n\nSi Android dice que es un ajuste restringido: Ajustes del teléfono, Apps, Launcher del auto, los tres puntitos de arriba, \"Permitir ajustes restringidos\", y probá de nuevo.")
+                .setNegativeButton("Ahora no", null)
+                .setPositiveButton("Ir al permiso", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Este equipo no muestra esa pantalla", Toast.LENGTH_LONG).show();
+                    }
+                }));
     }
 
     private void simular() {

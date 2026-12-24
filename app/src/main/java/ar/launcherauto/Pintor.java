@@ -1,9 +1,12 @@
 package ar.launcherauto;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -14,6 +17,8 @@ import ar.launcherauto.motor.Lienzo;
 /** Dibuja en un Canvas de Android. */
 final class Pintor implements Lienzo {
     Canvas c;
+    Bitmap disco;
+    private final Rect corte = new Rect();
     Drawable[] iconos = new Drawable[6];
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), t = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Path camino = new Path(), circulo = new Path();
@@ -40,6 +45,50 @@ final class Pintor implements Lienzo {
         c.drawPath(camino, p);
         p.setShader(null);
     }
+
+    @Override public void pintarTextura(int[] px, int w, int h) {
+        relleno(0xFF000000).setShader(new BitmapShader(Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        c.drawPath(camino, p);
+        p.setShader(null);
+    }
+
+    @Override public void raya(float x0, float y0, float x1, float y1, float ancho, int color) {
+        relleno(color).setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(ancho);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        c.drawLine(x0, y0, x1, y1, p);
+    }
+
+    @Override public void textoGirado(String s, float x, float y, float grados, float tam, int color, int borde) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(grados);
+        letra(tam, true).setTextAlign(Paint.Align.CENTER);
+        t.setStyle(Paint.Style.STROKE);
+        t.setStrokeWidth(5);
+        t.setStrokeJoin(Paint.Join.ROUND);
+        t.setColor(borde);
+        c.drawText(s, 0, tam * .35f, t);
+        t.setStyle(Paint.Style.FILL);
+        t.setColor(color);
+        c.drawText(s, 0, tam * .35f, t);
+        c.restore();
+    }
+
+    @Override public boolean tapa(float x, float y, float w, float h) {
+        Bitmap b = disco;
+        if (b == null || b.isRecycled()) return false;
+        float bw = b.getWidth(), bh = b.getHeight(), e = Math.max(w / bw, h / bh), u = w / e, v = h / e;
+        corte.set((int) ((bw - u) / 2), (int) ((bh - v) / 2), (int) ((bw + u) / 2), (int) ((bh + v) / 2));
+        q.set(x, y, x + w, y + h);
+        p.setShader(null);
+        p.setColor(0xFF000000);
+        p.setFilterBitmap(true);
+        c.drawBitmap(b, corte, q, p);
+        return true;
+    }
+
+    @Override public void recortarTrazo() { c.save(); c.clipPath(camino); }
 
     @Override public void ovalo(float x, float y, float a, float b, int color) {
         q.set(x - a, y - b, x + a, y + b);

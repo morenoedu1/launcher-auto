@@ -70,7 +70,7 @@ final class Pantalla extends View implements Choreographer.FrameCallback {
     @Override protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
         if (w == 0 || h == 0) return;
-        if (fondo == null) fondo = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
+        if (fondo == null) fondo = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         if (fondoViejo) {
             fondoViejo = false;
             Canvas f = new Canvas(fondo);
@@ -94,5 +94,10 @@ final class Pantalla extends View implements Choreographer.FrameCallback {
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    @Override public boolean onTouchEvent(MotionEvent e) { return gestos.onTouchEvent(e); }
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) motor.apretado = Motor.tocar((e.getX() - dx) / escala, (e.getY() - dy) / escala);
+        else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) motor.apretado = -1;
+        return gestos.onTouchEvent(e);
+    }
 }

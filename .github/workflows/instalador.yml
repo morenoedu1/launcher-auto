@@ -43,7 +43,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq osmium-tool
           pip install --break-system-packages osmium
           curl -fL --retry 3 -o ar.osm.pbf https://download.geofabrik.de/south-america/argentina-latest.osm.pbf
-          osmium tags-filter ar.osm.pbf w/highway -o calles.osm.pbf
+          osmium tags-filter ar.osm.pbf w/highway wr/building leisure=park,garden,pitch,golf_course,swimming_pool landuse=grass,forest,cemetery,recreation_ground,village_green natural=water,wood waterway=riverbank -o calles.osm.pbf
           mkdir -p app/src/main/assets
           python3 herramientas/armar_mapa.py calles.osm.pbf app/src/main/assets/calles.bin
           rm ar.osm.pbf calles.osm.pbf
@@ -89,6 +89,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk launcher-auto.apk
-          gh release create "v0.1.${{ github.run_number }}" launcher-auto.apk --target "${{ github.sha }}" \
-            --title "Launcher del auto 0.1.${{ github.run_number }}" \
+          gh release create "v0.2.${{ github.run_number }}" launcher-auto.apk --target "${{ github.sha }}" \
+            --title "Launcher del auto 0.2.${{ github.run_number }}" \
             --notes "Bajá launcher-auto.apk y abrilo para instalarlo. Calles: © colaboradores de OpenStreetMap, licencia ODbL."

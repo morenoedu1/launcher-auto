@@ -1,7 +1,7 @@
 # Launcher del auto
 
 App Android para la pantalla del auto (Allwinner K2501, Android 10): mapa redondo con el auto visto de atrás,
-zoom según la velocidad y botones en panal. Usa el GPS del equipo y las calles de toda la Argentina
+edificios en relieve, zoom según la velocidad, tablero de cuero y aluminio con colores a elección y controles de música. Usa el GPS del equipo y las calles de toda la Argentina
 guardadas en el instalador, sin internet.
 
 ## Instalar

@@ -17,7 +17,20 @@ import java.util.zip.Inflater;
 public final class Mapa {
     public static final double UNI = 200000;
     static final int LADO = 4000, COLS = 18000;
-    private static final Calle[] NADA = new Calle[0];
+
+    /** Edificio, plaza o agua, con los puntos en sentido antihorario. */
+    public static final class Area {
+        public int tipo, altura;
+        public int[] x, y;
+        public int x0, y0, x1, y1;
+    }
+
+    static final class Cuadro {
+        Calle[] calles = {};
+        Area[] areas = {};
+    }
+
+    private static final Cuadro NADA = new Cuadro();
 
     /** De dónde salen los bytes: en Android, del instalador; en las pruebas, de un archivo. */
     public interface Fuente {
@@ -28,8 +41,8 @@ public final class Mapa {
     private final ExecutorService hilo;
     private final int[] claves, pos, largos;
     private final Set<Integer> pidiendo = new HashSet<>();
-    private final Map<Integer, Calle[]> listos = new LinkedHashMap<Integer, Calle[]>(64, .75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Integer, Calle[]> e) { return size() > 48; }
+    private final Map<Integer, Cuadro> listos = new LinkedHashMap<Integer, Cuadro>(64, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Integer, Cuadro> e) { return size() > 48; }
     };
 
     /** Con hilo nulo, carga en el momento. */
@@ -39,7 +52,7 @@ public final class Mapa {
         byte[] c = new byte[8];
         f.leer(0, c);
         ByteBuffer b = ByteBuffer.wrap(c);
-        if (b.getInt() != 0x4C414D31) throw new IOException("El archivo del mapa no es válido");
+        if (b.getInt() != 0x4C414D32) throw new IOException("El archivo del mapa no es válido");
         int n = b.getInt();
         byte[] t = new byte[n * 12];
         f.leer(8, t);
@@ -60,14 +73,27 @@ public final class Mapa {
         int c = (int) Math.floor((y - ry) / LADO), d = (int) Math.floor((y + ry) / LADO);
         for (int j = c; j <= d; j++)
             for (int i = a; i <= b; i++)
-                for (Calle k : cuadro(j * COLS + i))
+                for (Calle k : cuadro(j * COLS + i).calles)
                     if (k.x1 >= x - rx && k.x0 <= x + rx && k.y1 >= y - ry && k.y0 <= y + ry) r.add(k);
         return r;
     }
 
-    private Calle[] cuadro(final int clave) {
+    /** Edificios, plazas y agua a menos de rx, ry unidades del punto. */
+    public List<Area> areas(double x, double y, double rx, double ry) {
+        List<Area> r = new ArrayList<>();
+        int m = 200; // un edificio puede asomar del cuadro que lo guarda
+        int a = (int) Math.floor((x - rx - m) / LADO), b = (int) Math.floor((x + rx + m) / LADO);
+        int c = (int) Math.floor((y - ry - m) / LADO), d = (int) Math.floor((y + ry + m) / LADO);
+        for (int j = c; j <= d; j++)
+            for (int i = a; i <= b; i++)
+                for (Area k : cuadro(j * COLS + i).areas)
+                    if (k.x1 >= x - rx && k.x0 <= x + rx && k.y1 >= y - ry && k.y0 <= y + ry) r.add(k);
+        return r;
+    }
+
+    private Cuadro cuadro(final int clave) {
         synchronized (listos) {
-            Calle[] r = listos.get(clave);
+            Cuadro r = listos.get(clave);
             if (r != null) return r;
             if (hilo != null && !pidiendo.add(clave)) return NADA;
         }
@@ -76,8 +102,8 @@ public final class Mapa {
         return NADA;
     }
 
-    private Calle[] cargar(int clave) {
-        Calle[] r = NADA;
+    private Cuadro cargar(int clave) {
+        Cuadro r = NADA;
         try {
             int i = Arrays.binarySearch(claves, clave);
             if (i >= 0) {
@@ -95,7 +121,7 @@ public final class Mapa {
         return r;
     }
 
-    private static Calle[] decodificar(byte[] z, int clave) throws Exception {
+    private static Cuadro decodificar(byte[] z, int clave) throws Exception {
         Inflater f = new Inflater();
         f.setInput(z);
         byte[] b = new byte[Math.max(1024, z.length * 4)];
@@ -138,7 +164,28 @@ public final class Mapa {
                 c.y1 = Math.max(c.y1, y);
             }
         }
-        return r;
+        Area[] z2 = new Area[varint(b, p)];
+        for (int i = 0; i < z2.length; i++) {
+            Area c = z2[i] = new Area();
+            c.tipo = b[p[0]++];
+            c.altura = b[p[0]++] & 255;
+            int m = varint(b, p), x = clave % COLS * LADO, y = clave / COLS * LADO;
+            c.x = new int[m];
+            c.y = new int[m];
+            c.x0 = c.y0 = Integer.MAX_VALUE;
+            for (int j = 0; j < m; j++) {
+                c.x[j] = x += zz(varint(b, p));
+                c.y[j] = y += zz(varint(b, p));
+                c.x0 = Math.min(c.x0, x);
+                c.x1 = Math.max(c.x1, x);
+                c.y0 = Math.min(c.y0, y);
+                c.y1 = Math.max(c.y1, y);
+            }
+        }
+        Cuadro q = new Cuadro();
+        q.calles = r;
+        q.areas = z2;
+        return q;
     }
 
     private static int zz(int n) { return n >>> 1 ^ -(n & 1); }

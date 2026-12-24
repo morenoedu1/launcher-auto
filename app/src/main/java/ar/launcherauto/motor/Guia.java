@@ -10,7 +10,7 @@ public final class Guia {
     public double rumbo;         // radianes, 0 = norte, horario
     public double vel;           // km/h que se muestra
     public Calle actual;
-    public String nombre, proxima, izquierda, derecha;
+    public String nombre, proxima;
     public double distProxima;
     public boolean hayPosicion;
     private double gx, gy, gRumbo, gVel, edad = 99, reloj, reloj2;
@@ -123,7 +123,7 @@ public final class Guia {
 
     /** Primer cruce por delante con una calle que tenga otro nombre. */
     private void buscarProxima() {
-        proxima = izquierda = derecha = null;
+        proxima = null;
         if (actual == null) return;
         double k = kx(), s = Math.sin(rumbo), c = Math.cos(rumbo), mejor = vel > 75 ? 3000 : 700;
         List<Calle> t = mapa.cerca(x, y, mejor / k, mejor / KY);
@@ -140,20 +140,6 @@ public final class Guia {
             for (int i = 0; i < a.x.length; i++) {
                 Double d = mios.get((long) a.x[i] << 32 | a.y[i]);
                 if (d != null && d < mejor) { mejor = d; proxima = a.nombre; distProxima = d; }
-            }
-        }
-        // paralelas: las que cruzan la línea que pasa de costado por el auto
-        double iz = 260, de = 260;
-        for (Calle a : t) {
-            if (a.nombre == null || a.nombre.equals(nombre) || a.clase > 4) continue;
-            for (int i = 1; i < a.x.length; i++) {
-                double ax = (a.x[i - 1] - x) * k, ay = (a.y[i - 1] - y) * KY, bx = (a.x[i] - x) * k, by = (a.y[i] - y) * KY;
-                double fa = ax * s + ay * c, fb = bx * s + by * c;
-                if (fa > 0 == fb > 0) continue;
-                double la = ax * c - ay * s, lb = bx * c - by * s, l = la + (lb - la) * fa / (fa - fb);
-                if (Math.abs(lb - la) > Math.abs(fb - fa) * .8) continue;
-                if (l > 15 && l < de) { de = l; derecha = a.nombre; }
-                if (l < -15 && -l < iz) { iz = -l; izquierda = a.nombre; }
             }
         }
     }

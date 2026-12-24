@@ -1,8 +1,8 @@
-"""Convierte calles de OpenStreetMap en el archivo compacto que lee la app.
+"""Convierte calles, edificios, plazas y agua de OpenStreetMap en el archivo compacto que lee la app.
 
 Uso: python armar_mapa.py calles.osm.pbf salida.bin
 
-Formato (big-endian): 'LAM1', cantidad, claves[u32], posiciones[u32], largos[u32]
+Formato (big-endian): 'LAM2', cantidad, claves[u32], posiciones[u32], largos[u32]
 y después cada cuadro comprimido con zlib. Unidad de coordenadas: 1/200000 de grado.
 """
 import struct
@@ -25,6 +25,46 @@ for i, g in enumerate([
 
 def unidades(lon, lat):
     return round((lon + 180) * UNI), round((lat + 90) * UNI)
+
+
+def recortar(p, x0, y0, x1, y1):
+    """Recorta un polígono a un rectángulo (Sutherland-Hodgman)."""
+    for eje, lim, signo in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
+        r = []
+        for i, b in enumerate(p):
+            a = p[i - 1]
+            da, db = (a[eje] - lim) * signo, (b[eje] - lim) * signo
+            if (da >= 0) != (db >= 0):
+                t = da / (da - db)
+                r.append((round(a[0] + t * (b[0] - a[0])), round(a[1] + t * (b[1] - a[1]))))
+            if db >= 0:
+                r.append(b)
+        p = r
+        if len(p) < 3:
+            return []
+    return p
+
+
+def limpiar(p):
+    """Saca puntos repetidos o casi alineados y deja el giro antihorario."""
+    q = []
+    for a in p:
+        if not q or a != q[-1]:
+            q.append(a)
+    while len(q) > 1 and q[0] == q[-1]:
+        q.pop()
+    i = 0
+    while len(q) > 3 and i < len(q):
+        (ax, ay), (bx, by), (cx, cy) = q[i - 1], q[i], q[(i + 1) % len(q)]
+        l = ((cx - ax) ** 2 + (cy - ay) ** 2) ** 0.5
+        if abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) <= 0.7 * l:
+            q.pop(i)
+        else:
+            i += 1
+    area = sum(q[i - 1][0] * q[i][1] - q[i][0] * q[i - 1][1] for i in range(len(q)))
+    if len(q) < 3 or area == 0:
+        return []
+    return q if area > 0 else q[::-1]
 
 
 def varint(n, o):
@@ -63,18 +103,46 @@ class Mapa:
         for k, d in abiertos.items():
             self._guardar(k, clase, nombre, mano, p[d:])
 
-    def _guardar(self, k, clase, nombre, mano, pts):
-        nombres, datos = self.cuadros.setdefault(k, ({}, []))
-        n = nombres.setdefault(nombre, len(nombres) + 1) if nombre else 0
-        o = bytearray()
-        o.append(clase | (8 if mano else 0))
-        varint(n, o)
+    def area(self, tipo, altura, pts):
+        """tipo: 0 edificio (con altura en metros), 1 verde, 2 agua."""
+        p = limpiar(pts)
+        if not p:
+            return
+        xs, ys = [a[0] for a in p], [a[1] for a in p]
+        if tipo == 0:
+            self._area((sum(ys) // len(p)) // LADO * COLS + (sum(xs) // len(p)) // LADO, tipo, altura, p)
+            return
+        cx = range(min(xs) // LADO, max(xs) // LADO + 1)
+        cy = range(min(ys) // LADO, max(ys) // LADO + 1)
+        if len(cx) * len(cy) > 4000:
+            return
+        for j in cy:
+            tira = p if len(cy) == 1 else recortar(p, min(xs), j * LADO - 2, max(xs), (j + 1) * LADO + 2)
+            for i in cx if tira else ():
+                q = tira if len(cx) == 1 else limpiar(recortar(tira, i * LADO - 2, j * LADO - 2, (i + 1) * LADO + 2, (j + 1) * LADO + 2))
+                if len(q) > 2:
+                    self._area(j * COLS + i, tipo, 0, q)
+
+    def _area(self, k, tipo, altura, pts):
+        o = bytearray([tipo, altura])
+        self._puntos(k, pts, o)
+        self.cuadros.setdefault(k, ({}, [], []))[2].append(bytes(o))
+
+    def _puntos(self, k, pts, o):
         varint(len(pts), o)
         x, y = k % COLS * LADO, k // COLS * LADO
         for a, b in pts:
             zz(a - x, o)
             zz(b - y, o)
             x, y = a, b
+
+    def _guardar(self, k, clase, nombre, mano, pts):
+        nombres, datos, _ = self.cuadros.setdefault(k, ({}, [], []))
+        n = nombres.setdefault(nombre, len(nombres) + 1) if nombre else 0
+        o = bytearray()
+        o.append(clase | (8 if mano else 0))
+        varint(n, o)
+        self._puntos(k, pts, o)
         datos.append(bytes(o))
 
     def escribir(self, ruta):
@@ -82,7 +150,7 @@ class Mapa:
         pos, largos, cuerpo = [], [], bytearray()
         base = 8 + 12 * len(claves)
         for k in claves:
-            nombres, datos = self.cuadros[k]
+            nombres, datos, areas = self.cuadros[k]
             o = bytearray()
             varint(len(nombres), o)
             for n in nombres:
@@ -92,12 +160,15 @@ class Mapa:
             varint(len(datos), o)
             for d in datos:
                 o += d
+            varint(len(areas), o)
+            for d in areas:
+                o += d
             z = zlib.compress(bytes(o), 9)
             pos.append(base + len(cuerpo))
             largos.append(len(z))
             cuerpo += z
         with open(ruta, "wb") as f:
-            f.write(b"LAM1" + struct.pack(">I", len(claves)))
+            f.write(b"LAM2" + struct.pack(">I", len(claves)))
             for v in (claves, pos, largos):
                 f.write(struct.pack(f">{len(v)}I", *v))
             f.write(cuerpo)
@@ -110,7 +181,7 @@ def principal(entrada, salida):
     m = Mapa()
 
     class Lector(osmium.SimpleHandler):
-        n = 0
+        n = e = v = 0
 
         def way(self, w):
             t = w.tags
@@ -126,13 +197,38 @@ def principal(entrada, salida):
                 nombre = nombre.replace(largo, corto)
             pts = [unidades(n.lon, n.lat) for n in w.nodes if n.location.valid()]
             if len(pts) > 1:
-                m.calle(clase, nombre, t.get("oneway") == "yes", pts)
+                mano = t.get("oneway") or ("yes" if t.get("junction") == "roundabout" else "no")
+                m.calle(clase, nombre, mano in ("yes", "1", "-1"), pts[::-1] if mano == "-1" else pts)
                 self.n += 1
+
+        def area(self, a):
+            t = a.tags
+            altura = 0
+            if t.get("building") and t.get("building") != "no":
+                tipo = 0
+                try:
+                    altura = float(t.get("height", "").replace("m", "")) if t.get("height") else float(t.get("building:levels", "")) * 3.2
+                except ValueError:
+                    altura = 3 + a.orig_id() % 4 * 0.7
+                altura = max(3, min(250, round(altura)))
+            elif t.get("leisure") in ("park", "garden", "pitch", "golf_course") or t.get("landuse") in (
+                "grass", "forest", "cemetery", "recreation_ground", "village_green") or t.get("natural") == "wood":
+                tipo = 1
+            elif t.get("natural") == "water" or t.get("leisure") == "swimming_pool" or t.get("waterway") == "riverbank":
+                tipo = 2
+            else:
+                return
+            for anillo in a.outer_rings():
+                m.area(tipo, altura, [unidades(n.lon, n.lat) for n in anillo])
+            if tipo:
+                self.v += 1
+            else:
+                self.e += 1
 
     l = Lector()
     l.apply_file(entrada, locations=True, idx="flex_mem")
     c = m.escribir(salida)
-    print(f"{l.n} calles en {c} cuadros")
+    print(f"{l.n} calles, {l.e} edificios y {l.v} zonas verdes o de agua en {c} cuadros")
     if l.n < 100000:
         sys.exit("Muy pocas calles: algo falló al leer el mapa")
 

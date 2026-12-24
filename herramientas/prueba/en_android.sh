@@ -8,6 +8,7 @@ adb shell pm grant ar.launcherauto android.permission.ACCESS_COARSE_LOCATION
 adb shell settings put secure location_mode 3
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
+adb shell cmd notification allow_listener ar.launcherauto/ar.launcherauto.EscuchaMusica || true
 adb shell am start -W -n ar.launcherauto/.Principal
 sleep 8
 # un viaje por GPS, cerca de 40 km/h
@@ -23,7 +24,7 @@ python3 - <<'P' > /tmp/toques
 from PIL import Image
 w, h = Image.open('/tmp/vista/android-gps.png').size
 e = min(w / 1280, h / 720)
-for x, y in ((1214, 146), (1160, 360)):
+for x, y in ((1222, 44), (1130, 329), (150, 606)):
     print(round((w - 1280 * e) / 2 + x * e), round((h - 720 * e) / 2 + y * e))
 P
 adb shell input tap $(sed -n 1p /tmp/toques); sleep 3
@@ -32,6 +33,9 @@ adb shell input keyevent 4; sleep 2
 adb shell input tap $(sed -n 2p /tmp/toques); sleep 4
 adb exec-out screencap -p > $V/android-apps.png
 adb shell input keyevent 4; sleep 2
+adb shell input tap $(sed -n 3p /tmp/toques); sleep 3
+adb exec-out screencap -p > $V/android-musica.png
+adb shell input keyevent 4; sleep 1
 adb shell dumpsys gfxinfo ar.launcherauto | grep -E "Total frames|Janky|50th|90th" | tee $V/fluidez.txt || true
 adb logcat -d > /tmp/log.txt
 grep -E "AndroidRuntime|FATAL" /tmp/log.txt | tee $V/errores.txt || true

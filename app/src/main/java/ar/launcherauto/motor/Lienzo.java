@@ -10,16 +10,26 @@ public interface Lienzo {
     void pintar(int color);
     /** Degradado vertical entre y0 e y1. */
     void pintar(int c0, int c1, float y0, float y1);
+    /** Llena el trazo repitiendo una textura. */
+    void pintarTextura(int[] px, int w, int h);
     void ovalo(float cx, float cy, float rx, float ry, int color);
     void caja(float x, float y, float w, float h, float r, int color);
+    /** Línea con puntas redondas. */
+    void raya(float x0, float y0, float x1, float y1, float ancho, int color);
     /** Ángulos en grados, desde la derecha y en sentido horario. */
     void arco(float cx, float cy, float r, float ancho, float desde, float barrido, int color);
     /** alin: 0 izquierda, 1 centro, 2 derecha. La y es el centro del texto. */
     void texto(String s, float x, float y, float tam, boolean negrita, int alin, int color);
+    /** Texto centrado en un punto, girado, con borde para que se lea sobre el mapa. */
+    void textoGirado(String s, float x, float y, float grados, float tam, int color, int borde);
     float ancho(String s, float tam, boolean negrita);
     /** Ícono del botón i, centrado. */
     void icono(int i, float cx, float cy, float lado);
+    /** Tapa del disco cubriendo el rectángulo. Falso si no hay. */
+    boolean tapa(float x, float y, float w, float h);
     void recortarCirculo(float cx, float cy, float r);
+    /** Recorta al trazo actual. */
+    void recortarTrazo();
     void guardar(float dx, float dy, float escala);
     void volver();
 }

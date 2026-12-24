@@ -25,6 +25,38 @@ public class Prueba implements Lienzo {
     public void cerrar() { p.closePath(); }
     public void pintar(int c) { g.setColor(new Color(c, true)); g.fill(p); }
     public void pintar(int a, int b, float y0, float y1) { g.setPaint(new GradientPaint(0, y0, new Color(a, true), 0, y1, new Color(b, true))); g.fill(p); }
+    public void pintarTextura(int[] px, int w, int h) {
+        BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        im.setRGB(0, 0, w, h, px, 0, w);
+        g.setPaint(new TexturePaint(im, new Rectangle(0, 0, w, h)));
+        g.fill(p);
+    }
+    public void raya(float a, float b, float c, float d, float w, int k) {
+        g.setColor(new Color(k, true));
+        g.setStroke(new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Line2D.Float(a, b, c, d));
+    }
+    public void textoGirado(String s, float x, float y, float a, float t, int c, int b) {
+        AffineTransform o = g.getTransform();
+        g.translate(x, y);
+        g.rotate(Math.toRadians(a));
+        Shape f = f(t, true).createGlyphVector(g.getFontRenderContext(), s).getOutline(-ancho(s, t, true) / 2, t * .34f);
+        g.setColor(new Color(b, true));
+        g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(f);
+        g.setColor(new Color(c, true));
+        g.fill(f);
+        g.setTransform(o);
+    }
+    static boolean conTapa;
+    public boolean tapa(float x, float y, float w, float h) {
+        if (!conTapa) return false;
+        g.setPaint(new GradientPaint(x, y, new Color(0x5B2A86), x + w, y + h, new Color(0xFF6F91)));
+        g.fill(new Rectangle2D.Float(x, y, w, h));
+        for (int i = 0; i < 6; i++) ovalo(x + 40 + i * 74, y + (i % 2) * h, 46, 46, 0x99FFC75F);
+        return true;
+    }
+    public void recortarTrazo() { pila.push(new Object[]{g.getClip(), g.getTransform()}); g.clip(p); }
     public void ovalo(float x, float y, float a, float b, int c) { g.setColor(new Color(c, true)); g.fill(new Ellipse2D.Float(x - a, y - b, 2 * a, 2 * b)); }
     public void caja(float x, float y, float w, float h, float r, int c) { g.setColor(new Color(c, true)); g.fill(new RoundRectangle2D.Float(x, y, w, h, 2 * r, 2 * r)); }
     public void arco(float x, float y, float r, float w, float d, float b, int c) {
@@ -54,7 +86,16 @@ public class Prueba implements Lienzo {
             if (!u.empezarSimulacion()) throw new Exception("no hay calles en " + a[c] + "," + a[c + 1]);
             Motor o = new Motor(m, u);
             o.nombres = new String[]{"Radio", "YouTube", "Spotify", "Maps", "Aplicaciones del sistema", null};
+            int tema = c / 3 % 3;
+            conTapa = tema != 1;
+            o.fecha = "jue 24 dic"; o.cancion = tema == 1 ? null : "Canción de ejemplo"; o.artista = tema == 1 ? "Tocá acá para conectarla" : "Artista"; o.sonando = tema == 0; o.avance = tema == 1 ? -1 : .4;
+            if (tema == 1) { o.cuero = 0xFF4A1620; o.metal = 0xFFB9BEC5; o.detalle = 0xFFFF6257; o.costura = 0xFFE4E5E8; o.noche = 0; }
+            if (tema == 2) { o.noche = 1; o.cuero = 0xFF24262A; o.detalle = 0xFF4DA3FF; o.costura = 0xFF4DA3FF; }
             o.hora = "14:40"; o.estado = "Simulación"; o.colorEstado = 0xFF8BE0AB; o.internet = c % 2 == 0;
+            BufferedImage base = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB);
+            Graphics2D gb = base.createGraphics();
+            o.fondo(new Prueba(gb), 0, 0, 1280, 720);
+            gb.dispose();
             BufferedImage im = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_RGB);
             StringBuilder rec = new StringBuilder();
             String ult = "";
@@ -64,8 +105,7 @@ public class Prueba implements Lienzo {
                 u.avanzar(1 / 30.);
                 Graphics2D g = im.createGraphics();
                 Prueba l = new Prueba(g);
-                if (i == 1) o.fondo(l, 0, 0, 1280, 720);
-                if (i % 3 == 0 || i == cuadros) { if (i % 90 == 0 || i == cuadros) o.fondo(l, 0, 0, 1280, 720); o.cuadro(l, i % 3 == 0 ? .1 : .033); }
+                if (i % 3 == 0 || i == cuadros) { g.drawImage(base, 0, 0, null); o.cuadro(l, i % 3 == 0 ? .1 : .033); }
                 g.dispose();
                 if (u.nombre != null && !u.nombre.equals(ult)) { ult = u.nombre; rec.append(" > ").append(ult); }
                 if (i % (cuadros / 3) == 0) ImageIO.write(im, "png", new File(dir, "vista-" + (c / 3) + "-" + foto++ + ".png"));

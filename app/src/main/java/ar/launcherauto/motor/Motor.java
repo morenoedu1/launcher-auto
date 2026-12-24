@@ -1,31 +1,47 @@
 package ar.launcherauto.motor;
 
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /** Dibuja la pantalla completa del launcher. No depende de Android, así se puede probar aparte. */
 public final class Motor {
-    public static final int TINTA = 0xFFFFF7E6, FONDO = 0xFF101215;
-    public static final float[][] BOTON = {{210, 204}, {120, 360}, {210, 516}, {1070, 204}, {1160, 360}, {1070, 516}, {1214, 146}};
-    public static final int AJUSTES = 6;
-    private static final float CX = 640, CY = 360, R = 336;
+    static final float ALTO_BOTON = 158;
+    public static final float[][] BOTON = new float[7][2];
+    public static final int AJUSTES = 6, ANTERIOR = 7, PAUSA = 8, SIGUIENTE = 9, CANCION = 10;
+    private static final float CX = 640, CY = 360, R = 299, AUTO_Y = 470;
 
-    public int auto = 0xFF1C3F7C, acento = 0xFFF5A623;
+    static {
+        for (int i = 0; i < 6; i++) {
+            float y = Tablero.Y0 + ALTO_BOTON * (i % 3 + .5f), x = Tablero.centro(y);
+            BOTON[i][0] = i < 3 ? x : 2 * CX - x;
+            BOTON[i][1] = y;
+        }
+        BOTON[6][0] = 1222;
+        BOTON[6][1] = 44;
+    }
+
+    public int auto = 0xFF1C3F7C, detalle = 0xFFF5A623, costura = 0xFFF5A623, cuero = 0xFF24262A, metal = 0xFF565C64;
+    /** 0 claro, 1 oscuro. */
+    public double noche;
+    public boolean relieve = true;
+    public double lejania = 1;
     public String[] nombres = new String[6];
-    public String hora = "", estado = "";
+    public String hora = "", fecha = "", estado = "";
     public int colorEstado = 0xFFFFCA7B;
     public boolean internet;
+    /** Botón apretado, o -1. */
+    public int apretado = -1;
+    // música
+    public String cancion, artista = "";
+    public boolean sonando;
+    public double avance = -1;
 
     private final Mapa mapa;
     private final Guia guia;
-    private double alto = 17, campo;
-    // cámara del cuadro actual
-    private double sR, cR, sP, cP, atras, kx;
+    private double alto = 260, campo, kx;
+    private double sR, cR, sP, cP, atras;
 
     public Motor(Mapa m, Guia g) { mapa = m; guia = g; }
 
@@ -35,130 +51,73 @@ public final class Motor {
         return r;
     }
 
-    static int alfa(int c, double a) { return (int) Math.round(255 * a) << 24 | c & 0xFFFFFF; }
+    int tintaMetal() { return Tablero.luz(metal) > .5 ? 0xFF14171B : 0xFFF6F7F9; }
 
     public static int tocar(float x, float y) {
-        for (int i = 0; i < BOTON.length; i++) {
-            float r = i == AJUSTES ? 58 : 98, dx = Math.abs(x - BOTON[i][0]), dy = Math.abs(y - BOTON[i][1]);
-            if (dx <= r * .866f && dy + dx * .577f <= r) return i;
-        }
-        return -1;
+        if (Math.hypot(x - BOTON[6][0], y - BOTON[6][1]) < 46) return AJUSTES;
+        boolean der = x > CX;
+        float u = der ? 2 * CX - x : x;
+        if (u > Tablero.orilla(y, 0) || u < 10) return -1;
+        if (y >= Tablero.Y0 && y < Tablero.Y1) return (int) ((y - Tablero.Y0) / ALTO_BOTON) + (der ? 3 : 0);
+        if (der || y < Tablero.Z0) return -1;
+        return y < 636 ? CANCION : u < 136 ? ANTERIOR : u < 236 ? PAUSA : u < 350 ? SIGUIENTE : CANCION;
     }
 
-    private static void hexa(Lienzo g, double x, double y, double r) {
-        for (int k = 0; k < 6; k++) {
-            float px = (float) (x + r * Math.sin(k * Math.PI / 3)), py = (float) (y - r * Math.cos(k * Math.PI / 3));
-            if (k == 0) g.mover(px, py); else g.linea(px, py);
-        }
-        g.cerrar();
-    }
+    /** Lo que no se mueve: cuero, costuras, aluminio y botones. x0..x1 e y0..y1 es lo visible. */
+    public void fondo(Lienzo g, float x0, float y0, float x1, float y1) { Tablero.fondo(g, this, x0, y0, x1, y1); }
 
-    /** Lo que no se mueve: el panal y las celdas. x0..x1 e y0..y1 es lo visible. */
-    public void fondo(Lienzo g, float x0, float y0, float x1, float y1) {
-        g.caja(x0, y0, x1 - x0, y1 - y0, 0, FONDO);
-        double r = 104 / 3.0, w = r * Math.sqrt(3);
-        for (int capa = 0; capa < 3; capa++) {
-            g.empezar();
-            for (int j = (int) Math.floor((y0 - 360) / (r * 1.5)) - 1; j <= (y1 - 360) / (r * 1.5) + 1; j++)
-                for (int i = (int) Math.floor((x0 - 120) / w) - 1; i <= (x1 - 120) / w + 1; i++) {
-                    int k = Math.floorMod(i * 37 + j * 53 + i * j * 7, 19);
-                    if ((k == 0 ? 2 : k == 5 || k == 11 ? 1 : 0) != capa) continue;
-                    hexa(g, 120 + i * w + ((j & 1) != 0 ? w / 2 : 0), 360 + j * r * 1.5, r - 2);
-                }
-            g.pintar(capa == 0 ? 0xFF191C21 : alfa(acento, capa == 1 ? .1 : .3));
-        }
-        for (int v = 0; v < 3; v++) {
-            g.empezar();
-            for (int i = 0; i < BOTON.length; i++) {
-                double q = i == AJUSTES ? 58 : 98;
-                hexa(g, BOTON[i][0], BOTON[i][1], v == 0 ? q + 7 : v == 1 ? q : q - (i == AJUSTES ? 5 : 7));
-            }
-            g.pintar(v == 0 ? FONDO : v == 1 ? acento : 0xFF22262C);
-        }
-        for (int i = 0; i < 6; i++) {
-            float x = BOTON[i][0], y = BOTON[i][1];
-            if (nombres[i] == null) {
-                g.caja(x - 3, y - 42, 6, 44, 3, TINTA);
-                g.caja(x - 22, y - 23, 44, 6, 3, TINTA);
-                g.texto("Elegir app", x, y + 40, 23, true, 1, TINTA);
-            } else {
-                g.icono(i, x, y - 22, 78);
-                g.texto(corto(g, nombres[i], 23, 142), x, y + 42, 23, true, 1, TINTA);
-            }
-        }
-        float ax = BOTON[6][0], ay = BOTON[6][1];
-        for (int i = -1; i < 2; i++) {
-            g.caja(ax - 20, ay - 17 + i * 13, 40, 4, 2, 0xFF8D979F);
-            g.ovalo(ax + (i == 0 ? 8 : -8), ay - 15 + i * 13, 6, 6, TINTA);
-        }
-        g.texto("Ajustes", ax, ay + 24, 20, true, 1, TINTA);
-        g.ovalo(CX, CY, R + 13, R + 13, FONDO);
-    }
-
-    private static String corto(Lienzo g, String s, float tam, float max) {
+    static String corto(Lienzo g, String s, float tam, float max) {
         if (g.ancho(s, tam, true) <= max) return s;
         while (s.length() > 1 && g.ancho(s + "…", tam, true) > max) s = s.substring(0, s.length() - 1);
         return s.trim() + "…";
     }
 
+    /** Altura de la cámara en metros según la velocidad. */
     static double altura(double v) {
-        double[][] z = {{0, 17}, {36, 17}, {44, 35}, {60, 35}, {80, 80}, {90, 250}, {130, 300}};
+        double[][] z = {{0, 230}, {36, 230}, {44, 320}, {60, 345}, {80, 600}, {90, 1400}, {130, 1800}};
         for (int i = 1; i < z.length; i++)
             if (v <= z[i][0]) return z[i - 1][1] + (z[i][1] - z[i - 1][1]) * (v - z[i - 1][0]) / (z[i][0] - z[i - 1][0]);
-        return 300;
+        return 1800;
     }
 
     // ---- cámara ----
-    private double qx, qy, qz;
+    private static final double F = 1100, INCLINA = 52 * Math.PI / 180;
+    private float sx, sy;
 
-    private void ver(double mx, double my) {
-        double f = mx * sR + my * cR + atras;
-        qx = mx * cR - my * sR;
-        qy = f * sP - alto * cP;
-        qz = f * cP + alto * sP;
+    /** Punto del mundo, en metros respecto del auto, a la pantalla. */
+    private void ver(double mx, double my, double z) {
+        double f = mx * sR + my * cR + atras, h = alto - z, q = f * cP + h * sP;
+        if (q < 5) q = 5;
+        sx = (float) (CX + F * (mx * cR - my * sR) / q);
+        sy = (float) (CY - F * (f * sP - h * cP) / q);
     }
 
-    private static final double F = 800, CERCA = 3;
-    private final double[] pe = new double[12], ps = new double[20];
+    private double mx(double x) { return (x - guia.x) * kx; }
+    private double my(double y) { return (y - guia.y) * Guia.KY; }
 
-    /** Agrega al trazo un polígono del piso (metros respecto del auto), recortado por delante de la cámara. */
-    private void piso(Lienzo g, double... p) {
-        int n = p.length / 2, m = 0;
-        double[] e = n <= 4 ? pe : new double[n * 3], o = n <= 4 ? ps : new double[n * 4 + 4];
-        for (int i = 0; i < n; i++) {
-            ver(p[2 * i], p[2 * i + 1]);
-            e[3 * i] = qx; e[3 * i + 1] = qy; e[3 * i + 2] = qz;
-        }
-        for (int i = 0; i < n; i++) {
-            int a = 3 * i, b = 3 * ((i + 1) % n);
-            boolean ia = e[a + 2] > CERCA, ib = e[b + 2] > CERCA;
-            if (ia) { o[m++] = CX + F * e[a] / e[a + 2]; o[m++] = 330 - F * e[a + 1] / e[a + 2]; }
-            if (ia != ib) {
-                double t = (CERCA - e[a + 2]) / (e[b + 2] - e[a + 2]);
-                o[m++] = CX + F * (e[a] + t * (e[b] - e[a])) / CERCA;
-                o[m++] = 330 - F * (e[a + 1] + t * (e[b + 1] - e[a + 1])) / CERCA;
-            }
-        }
-        if (m < 6) return;
-        boolean iz = true, de = true, ar = true, ab = true;
-        for (int i = 0; i < m; i += 2) {
-            iz &= o[i] < 300; de &= o[i] > 980; ar &= o[i + 1] < 20; ab &= o[i + 1] > 700;
-        }
-        if (iz || de || ar || ab) return;
-        g.mover((float) o[0], (float) o[1]);
-        for (int i = 2; i < m; i += 2) g.linea((float) o[i], (float) o[i + 1]);
+    private final float[] t = new float[8];
+
+    private void cuatro(Lienzo g) {
+        float a = Math.min(Math.min(t[0], t[2]), Math.min(t[4], t[6])), b = Math.max(Math.max(t[0], t[2]), Math.max(t[4], t[6]));
+        float c = Math.min(Math.min(t[1], t[3]), Math.min(t[5], t[7])), d = Math.max(Math.max(t[1], t[3]), Math.max(t[5], t[7]));
+        if (b < CX - R || a > CX + R || d < CY - R || c > CY + R) return;
+        g.mover(t[0], t[1]);
+        for (int i = 2; i < 8; i += 2) g.linea(t[i], t[i + 1]);
         g.cerrar();
     }
 
     private void cinta(Lienzo g, Calle c, double w) {
-        double ax = (c.x[0] - guia.x) * kx, ay = (c.y[0] - guia.y) * Guia.KY;
+        double ax = mx(c.x[0]), ay = my(c.y[0]);
         redondel(g, ax, ay, w);
         for (int i = 1; i < c.x.length; i++) {
-            double bx = (c.x[i] - guia.x) * kx, by = (c.y[i] - guia.y) * Guia.KY;
-            double l = Math.hypot(bx - ax, by - ay);
+            double bx = mx(c.x[i]), by = my(c.y[i]), l = Math.hypot(bx - ax, by - ay);
             if (l > 0) {
                 double nx = (by - ay) / l * w, ny = -(bx - ax) / l * w;
-                piso(g, ax - nx, ay - ny, bx - nx, by - ny, bx + nx, by + ny, ax + nx, ay + ny);
+                ver(ax - nx, ay - ny, 0); t[0] = sx; t[1] = sy;
+                ver(bx - nx, by - ny, 0); t[2] = sx; t[3] = sy;
+                ver(bx + nx, by + ny, 0); t[4] = sx; t[5] = sy;
+                ver(ax + nx, ay + ny, 0); t[6] = sx; t[7] = sy;
+                cuatro(g);
             }
             redondel(g, bx, by, w);
             ax = bx;
@@ -166,188 +125,395 @@ public final class Motor {
         }
     }
 
-    /** Tapa las uniones. De lejos no se nota, así que se saltea. */
     private void redondel(Lienzo g, double x, double y, double w) {
-        ver(x, y);
-        if (qz < CERCA || w * F / qz < 2.5) return;
-        double[] p = new double[16];
-        for (int i = 0; i < 8; i++) { p[2 * i] = x + w * Math.sin(i * Math.PI / 4); p[2 * i + 1] = y + w * Math.cos(i * Math.PI / 4); }
-        piso(g, p);
+        if (w * escala < 2.5) return;
+        ver(x, y, 0);
+        if (sx < CX - R - 40 || sx > CX + R + 40 || sy < CY - R - 40 || sy > CY + R + 40) return;
+        for (int i = 0; i < 8; i++) {
+            ver(x + w * Math.sin(i * Math.PI / 4), y + w * Math.cos(i * Math.PI / 4), 0);
+            if (i == 0) g.mover(sx, sy); else g.linea(sx, sy);
+        }
+        g.cerrar();
     }
 
-    private void rayas(Lienzo g, Calle c, double paso) {
-        double resto = 0;
-        for (int i = 1; i < c.x.length; i++) {
-            double ax = (c.x[i - 1] - guia.x) * kx, ay = (c.y[i - 1] - guia.y) * Guia.KY;
-            double dx = (c.x[i] - c.x[i - 1]) * kx, dy = (c.y[i] - c.y[i - 1]) * Guia.KY, l = Math.hypot(dx, dy);
-            if (l == 0) continue;
-            dx /= l;
-            dy /= l;
-            double w = .16 + alto / 260, d = resto;
-            for (; d < l; d += paso) {
-                double e = Math.min(l, d + paso * .45);
-                double x = ax + dx * d, y = ay + dy * d;
-                if (x * x + y * y > 9e6) continue;
-                piso(g, x - dy * w, y + dx * w, ax + dx * e - dy * w, ay + dy * e + dx * w, ax + dx * e + dy * w, ay + dy * e - dx * w, x + dy * w, y - dx * w);
-            }
-            resto = d - l;
+    /** Píxeles por metro donde está el auto. */
+    private double escala;
+    private static final double[] ANCHO = {9, 7.5, 7, 6.5, 5, 4.5, 2.4, 2.6};
+
+    private double ancho(int clase) {
+        double min = alto > 800 ? new double[]{9, 7.5, 5, 4, 2, 3, 0, 1.5}[clase] : new double[]{13, 13, 12.5, 12, 11, 8, 3, 3}[clase];
+        return Math.max(ANCHO[clase], min / escala);
+    }
+
+    private int tinte(int dia, int noc) { return mezcla(dia, noc, noche); }
+
+    private void poligono(Lienzo g, Mapa.Area a, double z, double dx, double dy) {
+        for (int i = 0; i < a.x.length; i++) {
+            ver(mx(a.x[i]) + dx, my(a.y[i]) + dy, z);
+            if (i == 0) g.mover(sx, sy); else g.linea(sx, sy);
+        }
+        g.cerrar();
+    }
+
+    /** Paredes que miran a la cámara. lado 0: las de frente; 1: las de costado. */
+    private void paredes(Lienzo g, Mapa.Area a, int lado) {
+        int n = a.x.length;
+        double ex = -sR * atras, ey = -cR * atras;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            double ax = mx(a.x[i]), ay = my(a.y[i]), bx = mx(a.x[j]), by = my(a.y[j]), nx = by - ay, ny = ax - bx;
+            if (nx * (ex - ax) + ny * (ey - ay) <= 0) continue;
+            double frente = -(nx * sR + ny * cR), costado = Math.abs(nx * cR - ny * sR);
+            if (frente > costado != (lado == 0)) continue;
+            ver(ax, ay, 0); t[0] = sx; t[1] = sy;
+            ver(bx, by, 0); t[2] = sx; t[3] = sy;
+            ver(bx, by, a.altura); t[4] = sx; t[5] = sy;
+            ver(ax, ay, a.altura); t[6] = sx; t[7] = sy;
+            cuatro(g);
         }
     }
 
-    private static final double[] ANCHO = {8.5, 7, 6.5, 6, 4.8, 4.5, 2.6, 2.8};
-
     /** Un cuadro completo encima del fondo. */
     public void cuadro(Lienzo g, double dt) {
-        alto += (altura(guia.vel) - alto) * Math.min(1, dt * 1.4);
+        alto += (altura(guia.vel) * lejania - alto) * Math.min(1, dt * 1.4);
         kx = guia.kx();
-        double a = 36 * Math.PI / 180, p = a - Math.atan(170 / F);
+        double p = INCLINA - Math.atan((AUTO_Y - CY) / F);
         sP = Math.sin(p);
         cP = Math.cos(p);
-        atras = alto / Math.tan(a);
+        atras = alto / Math.tan(INCLINA);
+        escala = F * Math.sin(INCLINA) / alto;
         sR = Math.sin(guia.rumbo);
         cR = Math.cos(guia.rumbo);
 
         g.recortarCirculo(CX, CY, R);
-        double radio = Math.min(3600, alto * 13 + 60);
-        List<Calle> cs = mapa.cerca(guia.x, guia.y, radio / kx, radio / Guia.KY);
-        int urbanas = 0;
-        double k3 = 260 / kx, k4 = 260 / Guia.KY;
-        for (Calle c : cs)
-            if (c.clase == 4 && c.nombre != null && c.x1 > guia.x - k3 && c.x0 < guia.x + k3 && c.y1 > guia.y - k4 && c.y0 < guia.y + k4) urbanas++;
-        campo += ((urbanas < 3 ? 1 : 0) - campo) * Math.min(1, dt * .8);
-        g.caja(300, 20, 680, 680, 0, mezcla(0xFF2A3138, 0xFF35482F, campo));
-
-        double grande = 1 + alto / 95;
-        if (alto < 90) {
-            g.empezar();
-            for (Calle c : cs) if (c.clase < 6) cinta(g, c, ANCHO[c.clase] + 2.4);
-            g.pintar(mezcla(0xFF3B454D, 0xFF44573A, campo));
-        }
-        g.empezar();
-        for (Calle c : cs) if (c.clase == 7 || c.clase == 6 && alto < 120) cinta(g, c, ANCHO[c.clase] * grande);
-        g.pintar(mezcla(0xFF4A5158, 0xFF6B6547, campo));
-        g.empezar();
-        for (Calle c : cs) if (c.clase >= 3 && c.clase < 6) cinta(g, c, ANCHO[c.clase] * grande);
-        g.pintar(0xFF59656E);
-        g.empezar();
-        for (Calle c : cs) if (c.clase < 3) cinta(g, c, ANCHO[c.clase] * grande);
-        g.pintar(0xFF6C7983);
-        if (guia.actual != null) {
-            g.empezar();
-            for (Calle c : cs) if (c == guia.actual || guia.nombre != null && guia.nombre.equals(c.nombre)) rayas(g, c, alto > 60 ? 36 : 9);
-            g.pintar(mezcla(acento, 0xFFFFFFFF, .4));
-        }
-
-        g.empezar(); rect(g, 300, 20, 980, 254); g.pintar(FONDO, alfa(FONDO, 0), 95, 254);
-        g.empezar(); rect(g, 300, 552, 980, 610); g.pintar(alfa(FONDO, 0), FONDO, 552, 606);
-        g.empezar(); rect(g, 300, 605, 980, 700); g.pintar(FONDO);
-        carteles(g, cs);
+        dibujarMapa(g, dt);
         dibujarAuto(g);
+        for (int i = 0; i < 5; i++) g.arco(CX, CY, R - 2 - i * 3, 5, 0, 360, (40 - i * 8) << 24);
         g.volver();
 
-        g.arco(CX, CY, 340, 10, 135, 270, mezcla(FONDO, acento, .2));
-        if (guia.vel > .5) g.arco(CX, CY, 340, 10, 135, (float) (270 * Math.min(1, guia.vel / 140)), acento);
-        String t = guia.nombre != null ? guia.nombre : guia.hayPosicion ? "Calle sin nombre" : "Buscando dónde estás";
-        g.texto(corto(g, t, 34, 330), CX, 72, 34, true, 1, TINTA);
-        if (guia.proxima != null)
-            g.texto(corto(g, "Próxima: " + guia.proxima + ", a " + distancia(guia.distProxima), 21, 440), CX, 106, 21, false, 1, 0xFFE6DCC8);
-        g.texto(String.valueOf(Math.round(guia.vel)), CX, 624, 72, true, 1, TINTA);
-        g.texto("km/h", CX, 672, 20, true, 1, mezcla(acento, 0xFFFFFFFF, .4));
+        g.arco(CX, CY, 304, 6, 135, 270, mezcla(0xFF0B0D10, detalle, .22));
+        if (guia.vel > .5) g.arco(CX, CY, 304, 6, 135, (float) (270 * Math.min(1, guia.vel / 140)), detalle);
+        velocidad(g);
 
-        g.texto(hora, 32, 48, 44, true, 0, TINTA);
-        int ci = internet ? 0xFF8BE0AB : 0xFF9A958A;
-        for (int i = 0; i < 3; i++) g.arco(182, 60, 7 + i * 8, 3.4f, 225, 90, ci);
-        g.ovalo(182, 59, 3, 3, ci);
-        g.texto(internet ? "Conectado" : "Sin internet", 212, 49, 20, true, 0, ci);
-        float w = g.ancho(estado, 20, true) + 28;
-        g.caja(1256 - w, 24, w, 44, 12, FONDO);
-        g.texto(estado, 1242, 47, 20, true, 2, colorEstado);
+        g.texto(hora, 34, 46, 46, true, 0, 0xFFF6F7F9);
+        int ci = internet ? 0xFF8BE0AB : 0xFFB0AEA8;
+        float x = 34 + g.ancho(hora, 46, true) + 38;
+        for (int i = 0; i < 3; i++) g.arco(x, 57, 7 + i * 8, 3.4f, 225, 90, ci);
+        g.ovalo(x, 56, 3, 3, ci);
+        if (!internet) g.raya(x - 14, 60, x + 14, 32, 3, 0xFFFF7A6E);
+        g.texto(internet ? "Conectado" : "Sin internet", x + 30, 35, 19, true, 0, ci);
+        g.texto(fecha, x + 30, 59, 19, false, 0, 0xFFE4E5E8);
+        g.texto(estado, 1178, 45, 20, true, 2, colorEstado);
+        musica(g);
+        ubicacion(g);
+        if (apretado >= 0) resaltar(g);
     }
 
-    private static void rect(Lienzo g, float a, float b, float c, float d) {
-        g.mover(a, b); g.linea(c, b); g.linea(c, d); g.linea(a, d); g.cerrar();
+    private void velocidad(Lienzo g) {
+        float y = 632;
+        g.ovalo(CX, y + 4, 65, 65, 0x66000000);
+        g.ovalo(CX, y, 62, 62, mezcla(metal, 0xFFFFFFFF, .45));
+        g.ovalo(CX, y + 1, 59.5f, 59.5f, mezcla(metal, 0xFF000000, .35));
+        g.ovalo(CX, y, 57, 57, 0xFF0F1115);
+        g.texto(String.valueOf(Math.round(guia.vel)), CX, y - 8, 56, true, 1, 0xFFFFFFFF);
+        g.texto("km/h", CX, y + 30, 18, true, 1, mezcla(detalle, 0xFFFFFFFF, .35));
+    }
+
+    private void resaltar(Lienzo g) {
+        int luz = Tablero.luz(metal) > .5 ? 0x33000000 : 0x33FFFFFF;
+        if (apretado == AJUSTES) { g.ovalo(BOTON[6][0], BOTON[6][1], 29, 29, luz); return; }
+        if (apretado >= ANTERIOR) {
+            if (apretado < CANCION) g.ovalo(90 + (apretado - ANTERIOR) * 100, 662, 28, 28, 0x55FFFFFF);
+            return;
+        }
+        int f = apretado % 3;
+        float a = Tablero.Y0 + f * ALTO_BOTON;
+        Tablero.trazar(g, Tablero.placa(apretado > 2, a + (f == 0 ? 0 : 2), a + ALTO_BOTON - (f == 2 ? 0 : 2), -3));
+        g.pintar(luz);
+    }
+
+    private void musica(Lienzo g) {
+        int tinta = tintaMetal();
+        Tablero.trazar(g, Tablero.placa(false, Tablero.Z0, Tablero.Z1, -3));
+        g.recortarTrazo();
+        boolean hay = g.tapa(Tablero.AFUERA, Tablero.Z0, 420, Tablero.Z1 - Tablero.Z0);
+        if (hay) {
+            g.caja(Tablero.AFUERA, Tablero.Z0, 480, 122, 0, 0x73000000);
+            tinta = 0xFFFFFFFF;
+        }
+        g.volver();
+        g.texto(corto(g, cancion == null ? "Música" : cancion, 23, 288), 54, 606, 23, true, 0, tinta);
+        g.texto(corto(g, artista, 18, 300), 54, 630, 18, false, 0, tinta);
+        float y = 662;
+        flecha(g, 92, y, -1, tinta);
+        flecha(g, 288, y, 1, tinta);
+        if (sonando) {
+            g.caja(178, y - 16, 9, 32, 2, tinta);
+            g.caja(193, y - 16, 9, 32, 2, tinta);
+        } else {
+            g.empezar();
+            g.mover(179, y - 18); g.linea(207, y); g.linea(179, y + 18); g.cerrar();
+            g.pintar(tinta);
+        }
+        if (avance >= 0) {
+            g.raya(56, 692, 420, 692, 4, 0x66FFFFFF);
+            float q = (float) (56 + 364 * Math.min(1, avance));
+            g.raya(56, 692, q, 692, 4, detalle);
+            g.ovalo(q, 692, 6, 6, 0xFFFFFFFF);
+        }
+    }
+
+    private static void flecha(Lienzo g, float x, float y, int s, int c) {
+        g.empezar();
+        for (int i = -1; i < 1; i++) {
+            float a = x + s * (i * 16 + 6);
+            // mismo sentido de giro para los dos lados
+            g.mover(a - s * 8, y - 13); g.linea(a + s * 9, y); g.linea(a - s * 8, y + 13); g.cerrar();
+        }
+        g.pintar(c);
+        g.raya(x + s * 18, y - 12, x + s * 18, y + 12, 4, c);
+    }
+
+    private void ubicacion(Lienzo g) {
+        int tinta = tintaMetal(), suave = mezcla(tinta, metal, .22);
+        g.texto(guia.nombre != null ? "Vas por" : guia.hayPosicion ? "Cerca de una calle sin nombre" : "Esperando al GPS", 1224, 606, 18, false, 2, suave);
+        if (guia.nombre != null) g.texto(corto(g, guia.nombre, 32, 296), 1224, 638, 32, true, 2, tinta);
+        if (guia.proxima != null) {
+            String d = " a " + distancia(guia.distProxima);
+            g.texto(corto(g, guia.proxima, 20, 290 - g.ancho(d, 20, true)) + d, 1224, 676, 20, true, 2, tinta);
+        }
     }
 
     static String distancia(double m) {
         return m < 1000 ? (m < 100 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10) + " m" : String.format(java.util.Locale.GERMANY, "%.1f km", m / 1000);
     }
 
-    // ---- nombres de calles ----
-    private static final class Cartel { int x, y; }
-    private final Map<String, Cartel> puestos = new LinkedHashMap<>();
+    // ---- mapa ----
+    private void dibujarMapa(Lienzo g, double dt) {
+        double radio = alto * 1.45 + 120;
+        List<Calle> cs = mapa.cerca(guia.x, guia.y, radio / kx, radio / Guia.KY);
+        List<Mapa.Area> as = alto < 1000 ? mapa.areas(guia.x, guia.y, radio / kx, radio / Guia.KY) : new ArrayList<Mapa.Area>();
+        int urbanas = 0;
+        double k3 = 260 / kx, k4 = 260 / Guia.KY;
+        for (Calle c : cs)
+            if (c.clase == 4 && c.nombre != null && c.x1 > guia.x - k3 && c.x0 < guia.x + k3 && c.y1 > guia.y - k4 && c.y0 < guia.y + k4) urbanas++;
+        campo += ((urbanas < 3 ? 1 : 0) - campo) * Math.min(1, dt * .8);
+        g.caja(CX - R, CY - R, 2 * R, 2 * R, 0, tinte(mezcla(0xFFE6EBF2, 0xFFE3EBD9, campo), mezcla(0xFF20262D, 0xFF222B24, campo)));
+
+        // lo que se ve, sin repetir el cálculo en cada capa
+        List<Mapa.Area> casas = new ArrayList<>();
+        for (int tipo = 1; tipo < 3; tipo++) {
+            boolean algo = false;
+            for (Mapa.Area a : as) {
+                if (a.tipo != tipo || !visible(a)) continue;
+                if (!algo) { g.empezar(); algo = true; }
+                poligono(g, a, 0, 0, 0);
+            }
+            if (algo) g.pintar(tipo == 1 ? tinte(0xFFC4DFBE, 0xFF26402E) : tinte(0xFFA5CBEA, 0xFF1D3E57));
+        }
+        if (alto < 760) for (Mapa.Area a : as) if (a.tipo == 0 && visible(a)) casas.add(a);
+
+        int chica = tinte(0xFFABB9CB, 0xFF46525E), grande = tinte(0xFF8FA2BC, 0xFF5F6E7D), huella = tinte(mezcla(0xFFC9D1DB, 0xFFCFC9AE, campo), 0xFF353E47);
+        for (int capa = 0; capa < 3; capa++) {
+            g.empezar();
+            for (Calle c : cs) {
+                int q = c.clase >= 6 ? 0 : c.clase >= 3 ? 1 : 2;
+                if (q != capa || c.clase == 6 && alto > 400) continue;
+                cinta(g, c, ancho(c.clase));
+            }
+            g.pintar(capa == 0 ? huella : capa == 1 ? chica : grande);
+        }
+
+        if (!casas.isEmpty()) {
+            if (relieve) {
+                g.empezar();
+                for (Mapa.Area a : casas) poligono(g, a, 0, a.altura * .55, -a.altura * .4);
+                g.pintar(noche > .5 ? 0x55000000 : 0x2A2A3A55);
+                g.empezar();
+                for (Mapa.Area a : casas) paredes(g, a, 1);
+                g.pintar(tinte(0xFFA9B4C4, 0xFF14181D));
+                g.empezar();
+                for (Mapa.Area a : casas) paredes(g, a, 0);
+                g.pintar(tinte(0xFFBFC9D6, 0xFF1B2026));
+            }
+            g.empezar();
+            for (Mapa.Area a : casas) poligono(g, a, relieve ? a.altura : 0, 0, 0);
+            g.pintar(relieve ? tinte(0xFFF4F6F9, 0xFF343D47) : tinte(0xFFD5DCE6, 0xFF2B333B));
+        }
+        nombres(g, cs, dt);
+        if (alto < 420) manos(g, cs);
+        for (Cartel k : puestos) g.textoGirado(k.n, k.px, k.py, k.ang, LETRA, tinte(0xFF33445A, 0xFFF0F3F7), tinte(0xFFF8FAFC, 0xFF161B21));
+    }
+
+    private boolean visible(Mapa.Area a) {
+        float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+        for (int i = 0; i < 4; i++) {
+            ver(mx((i & 1) == 0 ? a.x0 : a.x1), my(i < 2 ? a.y0 : a.y1), 0);
+            x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+        }
+        float m = 6 + (float) (a.altura * escala * 1.4);
+        return x1 > CX - R - m && x0 < CX + R + m && y1 > CY - R - m && y0 < CY + R + m;
+    }
+
+    /** Flechas del sentido de circulación. */
+    private void manos(Lienzo g, List<Calle> cs) {
+        g.empezar();
+        double u = 9 / escala;
+        for (Calle c : cs) {
+            if (!c.manoUnica || c.clase > 4) continue;
+            for (int i = 1; i < c.x.length; i++) {
+                double ax = mx(c.x[i - 1]), ay = my(c.y[i - 1]), dx = mx(c.x[i]) - ax, dy = my(c.y[i]) - ay, l = Math.hypot(dx, dy);
+                if (l < 28) continue;
+                dx /= l;
+                dy /= l;
+                int n = Math.max(1, (int) (l / 75));
+                for (int k = 0; k < n; k++) {
+                    double s = l * (k + .5) / n, x = ax + dx * s, y = ay + dy * s;
+                    ver(x, y, 0);
+                    if (Math.hypot(sx - CX, sy - CY) > R - 8 || Math.abs(sx - CX) < 80 && Math.abs(sy - AUTO_Y) < 80 || tapado(sx, sy, 24)) continue;
+                    double[] f = {-1, .16, .1, .16, .1, .55, 1, 0, .1, -.55, .1, -.16, -1, -.16};
+                    for (int q = 0; q < f.length; q += 2) {
+                        double a = f[q] * u, b = f[q + 1] * u;
+                        ver(x + dx * a - dy * b, y + dy * a + dx * b, 0);
+                        if (q == 0) g.mover(sx, sy); else g.linea(sx, sy);
+                    }
+                    g.cerrar();
+                }
+            }
+        }
+        g.pintar(tinte(0xFF5F7390, 0xFFA3B1BF));
+    }
+
+    // ---- nombres, escritos a lo largo de cada calle ----
+    private static final float LETRA = 22;
+
+    private static final class Cartel {
+        String n;
+        double x, y, dx, dy; // lugar (unidades) y dirección de la calle (metros)
+        boolean vuelta;
+        float px, py, ang, w;
+    }
+
+    private final List<Cartel> puestos = new ArrayList<>();
     private double reloj;
 
-    private float[] lugar(Lienzo g, String n, int x, int y) {
-        ver((x - guia.x) * kx, (y - guia.y) * Guia.KY);
-        if (qz < CERCA) return null;
-        float px = (float) (CX + F * qx / qz), py = (float) (330 - F * qy / qz), w = g.ancho(n, 22, true) + 24;
-        double ex = Math.abs(px - CX) + w / 2, ey = Math.abs(py - CY) + 18;
-        if (py < 138 || py > 548 || ex * ex + ey * ey > 324 * 324) return null;
-        if (Math.abs(px - CX) < 84 + w / 2 && py > 380) return null; // no tapar el auto
-        return new float[]{px, py, w};
+    /** Ubica el cartel en la pantalla. Falso si no entra. */
+    private boolean ubicar(Cartel k, boolean nuevo) {
+        double x = mx(k.x), y = my(k.y), q = 12 / escala;
+        ver(x - k.dx * q, y - k.dy * q, 0);
+        float ax = sx, ay = sy;
+        ver(x + k.dx * q, y + k.dy * q, 0);
+        double a = Math.toDegrees(Math.atan2(sy - ay, sx - ax));
+        k.px = (sx + ax) / 2;
+        k.py = (sy + ay) / 2;
+        if (nuevo) k.vuelta = Math.abs(a) > 90;
+        double b = k.vuelta ? (a > 0 ? a - 180 : a + 180) : a;
+        // margen para que un nombre casi vertical no se dé vuelta a cada rato
+        if (Math.abs(b) > 104) { k.vuelta = !k.vuelta; b = a > 0 ? (k.vuelta ? a - 180 : a) : (k.vuelta ? a + 180 : a); }
+        k.ang = (float) b;
+        double c = Math.cos(Math.toRadians(b)), s = Math.sin(Math.toRadians(b));
+        for (int i = -1; i < 2; i++) {
+            double ex = k.px + c * k.w / 2 * i, ey = k.py + s * k.w / 2 * i;
+            if (Math.hypot(ex - CX, ey - CY) > R - 14 || Math.hypot(ex - CX, ey - 632) < 80) return false;
+        }
+        for (float d = -k.w / 2; d <= k.w / 2; d += 10)
+            if (Math.abs(k.px + c * d - CX) < 72 && Math.abs(k.py + s * d - AUTO_Y) < 74) return false;
+        return true;
     }
 
-    private boolean deCostado(String n) { return n.equals(guia.izquierda) || n.equals(guia.derecha); }
-
-    private void carteles(Lienzo g, List<Calle> cs) {
-        List<float[]> usados = new ArrayList<>();
-        List<String> textos = new ArrayList<>();
-        if (guia.vel < 62) for (int i = 0; i < 2; i++) {
-            String n = i == 0 ? guia.izquierda : guia.derecha;
-            if (n == null) continue;
-            n = corto(g, n, 22, 140);
-            n = i == 0 ? "‹ " + n : n + " ›";
-            float w = g.ancho(n, 22, true) + 24;
-            usados.add(new float[]{i == 0 ? 326 + w / 2 : 954 - w / 2, 420, w});
-            textos.add(n);
-        }
-        for (Iterator<Map.Entry<String, Cartel>> it = puestos.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<String, Cartel> e = it.next();
-            float[] q = e.getKey().equals(guia.nombre) || guia.vel < 62 && deCostado(e.getKey()) ? null : lugar(g, e.getKey(), e.getValue().x, e.getValue().y);
-            if (q == null || choca(usados, q)) { it.remove(); continue; }
-            usados.add(q);
-            textos.add(e.getKey());
-        }
-        if (puestos.size() < 7) {
-            // primero las calles más importantes y más cercanas; cada nombre, una sola vez
-            Set<String> vistos = new HashSet<>(puestos.keySet());
-            Map<String, double[]> mejor = new LinkedHashMap<>();
-            for (Calle c : cs) {
-                if (c.nombre == null || c.nombre.equals(guia.nombre) || guia.vel < 62 && deCostado(c.nombre) || vistos.contains(c.nombre) || alto > 90 && c.clase > 3) continue;
-                for (int i = 0; i < c.x.length; i++)
-                    for (int m = 0; m < 10 && (m == 0 || i + 1 < c.x.length); m++) {
-                        int x = m == 0 ? c.x[i] : c.x[i] + (int) ((c.x[i + 1] - c.x[i]) * m / 10L), y = m == 0 ? c.y[i] : c.y[i] + (int) ((c.y[i + 1] - c.y[i]) * m / 10L);
-                        float[] q = lugar(g, c.nombre, x, y);
-                        if (q == null || choca(usados, q)) continue;
-                        double s = Math.abs(Math.abs(q[0] - CX) - 190) + (548 - q[1]) * .5 + c.clase * 12 + (Math.abs(q[0] - CX) < 100 ? 200 : 0);
-                        double[] v = mejor.get(c.nombre);
-                        if (v == null || s < v[0]) mejor.put(c.nombre, new double[]{s, x, y});
-                    }
-            }
-            List<Map.Entry<String, double[]>> orden = new ArrayList<>(mejor.entrySet());
-            orden.sort((u, v) -> Double.compare(u.getValue()[0], v.getValue()[0]));
-            for (Map.Entry<String, double[]> e : orden) {
-                if (puestos.size() >= 7) break;
-                Cartel k = new Cartel();
-                k.x = (int) e.getValue()[1];
-                k.y = (int) e.getValue()[2];
-                float[] q = lugar(g, e.getKey(), k.x, k.y);
-                if (q == null || choca(usados, q)) continue;
-                puestos.put(e.getKey(), k);
-                usados.add(q);
-                textos.add(e.getKey());
-            }
-        }
-        for (int i = 0; i < usados.size(); i++) {
-            float[] q = usados.get(i);
-            g.caja(q[0] - q[2] / 2, q[1] - 17, q[2], 34, 8, TINTA);
-            g.texto(textos.get(i), q[0], q[1], 22, true, 1, 0xFF17191D);
+    private static boolean choca(Cartel a, Cartel b) {
+        if (Math.hypot(a.px - b.px, a.py - b.py) > (a.w + b.w) / 2 + 26) return false;
+        double c = Math.cos(Math.toRadians(a.ang)), s = Math.sin(Math.toRadians(a.ang));
+        for (float d = -a.w / 2; ; d += 12) {
+            if (cerca(b, a.px + c * d, a.py + s * d, 27)) return true;
+            if (d > a.w / 2) return false;
         }
     }
 
-    private static boolean choca(List<float[]> u, float[] q) {
-        for (float[] o : u) if (Math.abs(o[0] - q[0]) < (o[2] + q[2]) / 2 + 8 && Math.abs(o[1] - q[1]) < 40) return true;
+    private static boolean cerca(Cartel b, double x, double y, double r) {
+        double c = Math.cos(Math.toRadians(b.ang)), s = Math.sin(Math.toRadians(b.ang));
+        double u = (x - b.px) * c + (y - b.py) * s, v = -(x - b.px) * s + (y - b.py) * c;
+        return Math.abs(v) < r && Math.abs(u) < b.w / 2 + r * .6;
+    }
+
+    private boolean tapado(double x, double y, double r) {
+        for (Cartel k : puestos) if (cerca(k, x, y, r)) return true;
         return false;
+    }
+
+    private void nombres(Lienzo g, List<Calle> cs, double dt) {
+        for (int i = puestos.size() - 1; i >= 0; i--) if (!ubicar(puestos.get(i), false)) puestos.remove(i);
+        for (int i = puestos.size() - 1; i > 0; i--)
+            for (int j = 0; j < i; j++) if (choca(puestos.get(i), puestos.get(j))) { puestos.remove(i); break; }
+        reloj -= dt;
+        if (reloj > 0) return;
+        reloj = .3;
+        Map<String, List<float[]>> tramos = new HashMap<>();
+        List<Object[]> cand = new ArrayList<>();
+        for (Calle c : cs) {
+            if (c.nombre == null || c.clase > 5 || c.clase > 2 && alto > 1000) continue;
+            List<float[]> l = tramos.get(c.nombre);
+            if (l == null) tramos.put(c.nombre, l = new ArrayList<>());
+            for (int i = 1; i < c.x.length; i++) {
+                ver(mx(c.x[i - 1]), my(c.y[i - 1]), 0);
+                float ax = sx, ay = sy;
+                ver(mx(c.x[i]), my(c.y[i]), 0);
+                if (Math.max(ax, sx) < CX - R || Math.min(ax, sx) > CX + R || Math.max(ay, sy) < CY - R || Math.min(ay, sy) > CY + R) continue;
+                l.add(new float[]{ax, ay, sx, sy});
+                double dx = (c.x[i] - c.x[i - 1]) * kx, dy = (c.y[i] - c.y[i - 1]) * Guia.KY, m = Math.hypot(dx, dy);
+                if (m == 0) continue;
+                int n = (int) Math.min(40, Math.hypot(sx - ax, sy - ay) / 26) + 1;
+                for (int q = 0; q < n; q++) {
+                    Cartel k = new Cartel();
+                    double u = (q + .5) / n;
+                    k.n = c.nombre;
+                    k.x = c.x[i - 1] + (c.x[i] - c.x[i - 1]) * u;
+                    k.y = c.y[i - 1] + (c.y[i] - c.y[i - 1]) * u;
+                    k.dx = dx / m;
+                    k.dy = dy / m;
+                    ver(mx(k.x), my(k.y), 0);
+                    double d = Math.hypot(sx - CX, sy - 330);
+                    if (d < R) cand.add(new Object[]{Math.abs(d - 150) + c.clase * 14 + (c.nombre.equals(guia.nombre) ? -40 : 0), k});
+                }
+            }
+        }
+        // los que quedaron sobre una curva al cambiar el zoom, afuera
+        for (int i = puestos.size() - 1; i >= 0; i--) if (!derecho(puestos.get(i), tramos.get(puestos.get(i).n), 14)) puestos.remove(i);
+        cand.sort((a, b) -> Double.compare((Double) a[0], (Double) b[0]));
+        Map<String, Float> anchos = new HashMap<>();
+        for (int vuelta = 0; vuelta < 2; vuelta++) // primero un cartel por calle, después repetimos si sobra lugar
+            for (Object[] o : cand) {
+                if (puestos.size() >= 12) return;
+                Cartel k = (Cartel) o[1];
+                int iguales = 0;
+                boolean pegado = false;
+                ver(mx(k.x), my(k.y), 0);
+                for (Cartel z : puestos) if (z.n.equals(k.n)) { iguales++; pegado |= Math.hypot(z.px - sx, z.py - sy) < 270; }
+                if (iguales > vuelta || pegado) continue;
+                Float w = anchos.get(k.n);
+                if (w == null) anchos.put(k.n, w = g.ancho(k.n, LETRA, true));
+                k.w = w;
+                if (!ubicar(k, true) || !derecho(k, tramos.get(k.n), 8)) continue;
+                boolean mal = false;
+                for (Cartel z : puestos) if (choca(k, z)) { mal = true; break; }
+                if (!mal) puestos.add(k);
+            }
+    }
+
+    /** Que la calle siga por debajo de todo el texto. */
+    private static boolean derecho(Cartel k, List<float[]> l, double tol) {
+        if (l == null) return false;
+        double c = Math.cos(Math.toRadians(k.ang)), s = Math.sin(Math.toRadians(k.ang));
+        for (int i = -2; i <= 2; i++) {
+            double x = k.px + c * k.w * .23 * i, y = k.py + s * k.w * .23 * i;
+            boolean si = false;
+            for (float[] q : l) {
+                double dx = q[2] - q[0], dy = q[3] - q[1], m = dx * dx + dy * dy, u = m == 0 ? 0 : Math.max(0, Math.min(1, ((x - q[0]) * dx + (y - q[1]) * dy) / m));
+                if (Math.hypot(q[0] + dx * u - x, q[1] + dy * u - y) < tol) { si = true; break; }
+            }
+            if (!si) return false;
+        }
+        return true;
     }
 
     // ---- auto ----
@@ -368,8 +534,8 @@ public final class Motor {
 
     private void dibujarAuto(Lienzo g) {
         int claro = mezcla(auto, 0xFFFFFFFF, .42), oscuro = mezcla(auto, 0xFF000000, .42);
-        float w = (float) Math.max(72, Math.min(158, 3700 / alto)), e = w / 200;
-        g.guardar(CX - w / 2, 500 - w * .63f, e);
+        float w = (float) Math.max(84, Math.min(124, 124 - (alto - 340) * .06)), e = w / 200;
+        g.guardar(CX - w / 2, AUTO_Y - w * .6f, e);
         g.ovalo(100, 184, 100, 24, 0x990B0D10);
         g.caja(19, 148, 32, 50, 9, 0xFF0B0D10);
         g.caja(149, 148, 32, 50, 9, 0xFF0B0D10);
