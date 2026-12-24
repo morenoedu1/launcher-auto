@@ -29,8 +29,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import ar.launcherauto.radares.nucleo.Avisador;
 import ar.launcherauto.radares.nucleo.Punto;
@@ -44,7 +42,7 @@ public final class Radares extends Service implements LocationListener {
 
     private final Avisador avisador = new Avisador();
     private LocationManager gps;
-    private Voz voz;
+    private Locutor voz;
     private long movido;
     private boolean lento, alarma;
     private int cargados = -1;
@@ -103,12 +101,14 @@ public final class Radares extends Service implements LocationListener {
     private void preparar() {
         if (gps == null) return;
         if (!prendido(this)) {
-            if (voz != null) voz.cerrar();
-            voz = null;
+            callar();
             adelante = null;
             return;
         }
-        if (voz == null) voz = new Voz(this);
+        if (voz == null) {
+            voz = Locutor.de(this);
+            voz.radaresPrendidos();
+        }
         if (cargados == DelTelefono.cambios) return;
         cargados = DelTelefono.cambios;
         List<Zona> l = todos(this);
@@ -176,30 +176,30 @@ public final class Radares extends Service implements LocationListener {
         String t = avisador.mover(new Punto(l.getLatitude(), l.getLongitude(), l.getSpeed(), rumbo, l.getElapsedRealtimeNanos() / 1000000));
         if (t != null) {
             Log.i("Radares", "aviso: " + t);
-            voz.decir(t, pitidos(t));
+            voz.radar(t);
         }
         double[] o = avisador.objetivo();
-        // pasado de velocidad: pip pip pip sin parar, cada vez más seguido, hasta aflojar o dejarlo atrás
+        // pasado de velocidad: la campanita repetida, cada vez más seguido, hasta aflojar o dejarlo atrás
         boolean pasado = o != null && o[3] > 0;
         if (pasado != alarma) Log.i("Radares", pasado ? "alarma: pasado de velocidad" : "alarma: fin");
         alarma = pasado;
-        voz.alarma(pasado ? (int) Math.max(170, Math.min(340, 160 + o[0] * .36)) : 0);
+        voz.alarma(pasado ? (int) Math.max(420, Math.min(950, 400 + o[0] * 1.1)) : 0);
         adelante = o;
         cuando = ahora;
-    }
-
-    /** Uno a 500 metros, dos a 300 y tres a 50. */
-    private static int pitidos(String t) {
-        Matcher m = Pattern.compile("a (\\d+) metros").matcher(t);
-        int d = m.find() ? Integer.parseInt(m.group(1)) : 0;
-        return d > 325 ? 1 : d > 100 ? 2 : 3;
     }
 
     @Override public void onDestroy() {
         adelante = null;
         if (gps != null) gps.removeUpdates(this);
-        if (voz != null) voz.cerrar();
+        callar();
         super.onDestroy();
+    }
+
+    private void callar() {
+        if (voz == null) return;
+        voz.alarma(0);
+        voz.callar(Locutor.RADAR);
+        voz = null;
     }
 
     @Override public IBinder onBind(Intent i) { return null; }

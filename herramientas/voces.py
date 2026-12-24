@@ -11,6 +11,16 @@ import wave
 import whisper
 from piper import PiperVoice, SynthesisConfig
 
+CENTENAS = {100: "ciento", 200: "doscientos", 300: "trescientos", 400: "cuatrocientos", 500: "quinientos"}
+DECENAS = {0: "", 10: "diez", 20: "veinte", 30: "treinta", 40: "cuarenta", 50: "cincuenta", 60: "sesenta", 70: "setenta", 80: "ochenta", 90: "noventa"}
+
+
+def letras(n):
+    if n in (1, 100, 1000):
+        return {1: "un", 100: "cien", 1000: "mil"}[n]
+    return f"{CENTENAS.get(n // 100 * 100, '')} {DECENAS[n % 100]}".strip()
+
+
 # varias maneras de decirlo: gana la que mejor sale
 FRASES = {
     "empezamos": ["Empezamos el viaje.", "Listo, empezamos."],
@@ -30,8 +40,14 @@ FRASES = {
     "destino": ["Está tu destino.", "Llegás a destino.", "Llegamos a destino."],
     **{f"rotonda_{i + 1}": [f"En la rotonda, tomá la {n} salida.", f"Tomá la {n} salida de la rotonda.", f"Rotonda, {n} salida."]
        for i, n in enumerate(("primera", "segunda", "tercera", "cuarta", "quinta", "sexta"))},
+    # avisos de radares
+    "prendidos": ["Avisos de radares prendidos.", "Avisos de radar prendidos.", "Radares prendidos."],
+    "baja": ["Bajá la velocidad."],
+    **{f"radar_{n}": [f"Radar a {letras(n)} metros.", f"Atención, radar a {letras(n)} metros.", f"Hay un radar a {letras(n)} metros."] for n in range(50, 550, 50)},
+    **{f"camara_{n}": [f"Cámara a {letras(n)} metros.", f"Hay una cámara a {letras(n)} metros."] for n in range(50, 550, 50)},
+    **{f"maxima_{n}": [f"Máxima, {letras(n)}.", f"La máxima es {letras(n)}."] for n in range(20, 140, 10)},
 }
-NUMEROS = {"1000": "mil", "500": "quinientos", "300": "trescientos", "200": "doscientos", "100": "cien", "1": "un"}
+NUMEROS = {str(n): letras(n) for n in [1, 1000, *range(10, 510, 10)]}
 CORTE = "silenceremove=start_periods=1:start_threshold=-50dB"
 
 
@@ -46,7 +62,7 @@ if __name__ == "__main__":
     oido = whisper.load_model("small")
     for n, textos in FRASES.items():
         mejor = -1
-        for toma in range(12):
+        for toma in range(15):
             t = textos[toma % len(textos)]
             with wave.open("/tmp/f.wav", "wb") as w:
                 voz.synthesize_wav(t, w, syn_config=SynthesisConfig(length_scale=1.05 + .05 * (toma % 4), noise_scale=.3 + .1 * (toma % 5), noise_w_scale=.5))
@@ -57,6 +73,6 @@ if __name__ == "__main__":
             if p > mejor:
                 mejor, que = p, f"{t} -> {oyo.strip()}"
                 subprocess.run(["cp", "/tmp/f.ogg", f"{sys.argv[2]}/{n}.ogg"], check=True)
-            if mejor > .97 and toma >= 3:
+            if mejor > .97 and toma >= 1:
                 break
         print("VOZ", n, round(mejor, 2), que, flush=True)

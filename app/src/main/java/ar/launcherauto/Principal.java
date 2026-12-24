@@ -441,7 +441,7 @@ Locale ar = new Locale("es", "AR");
     private void ajustes() {
         String[] o = {"Color del auto", "Detalles y separadores", "Costuras", "Cuero", "Aluminio", "Mapa de día y de noche", "Distancia del mapa",
                 "Edificios en relieve: " + (motor.relieve ? "sí" : "no"), "Cambiar un botón", "Íconos de contorno: " + (datos.getBoolean("contorno", true) ? "sí" : "no"), "Elegir el ícono de un botón", "Conectar la música", guia.simula ? "Terminar la simulación" : "Simular un paseo",
-                nueva != null ? "Actualizar a la versión " + nueva.nombre : "Buscar actualización (tenés la " + Actualizador.actual(this) + ")", "Temperatura de afuera", "Volumen de las indicaciones", "Radares del teléfono", "Acerca del mapa"};
+                nueva != null ? "Actualizar a la versión " + nueva.nombre : "Buscar actualización (tenés la " + Actualizador.actual(this) + ")", "Temperatura de afuera", "Volumen de las indicaciones", "Radares del teléfono", "Avisos de radares: " + (Locutor.radaresHablados(this) ? "con voz" : "sólo campanita"), "Acerca del mapa"};
         mostrar(new AlertDialog.Builder(this).setTitle("Ajustes").setItems(o, (d, w) -> {
             switch (w) {
                 case 0: elegir("auto", "Color del auto", AUTOS, AUTO, 0); break;
@@ -477,6 +477,12 @@ Locale ar = new Locale("es", "AR");
                     mostrar(new AlertDialog.Builder(this).setTitle("Radares del teléfono").setMessage((k < 0 ? "Todavía no llegaron. El estéreo tiene que usar el internet de tu teléfono, y la app Radares tiene que estar actualizada y con los avisos prendidos."
                             : (k == 1 ? "Hay 1 radar marcado por vos." : "Hay " + k + " radares marcados por vos.") + " Se actualizaron hace " + (hace < 60 ? hace + " minutos." : hace / 60 + " horas."))
                             + (avisa ? "" : "\n\nLos avisos del launcher están apagados, así que ahora no se los pido al teléfono: así sigue avisando él.")).setPositiveButton("Listo", null));
+                    break;
+                case 17:
+                    mostrar(new AlertDialog.Builder(this).setTitle("Avisos de radares").setSingleChoiceItems(new String[]{"Con voz", "Sólo campanita"}, Locutor.radaresHablados(this) ? 0 : 1, (x, q) -> {
+                        datos.edit().putBoolean("radaresHablados", q == 0).apply();
+                        Locutor.de(this).radar("Radar a 300 metros. Máxima 60. Bajá la velocidad.");
+                    }).setPositiveButton("Listo", null));
                     break;
                 default:
                     mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles, edificios, lugares y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nVoz: Piper, es_AR daniela, sobre grabaciones de OpenSLR 61, con licencia CC BY-SA 4.0.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));

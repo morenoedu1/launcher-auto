@@ -69,6 +69,8 @@ for i in $(seq 0 40); do
 done
 adb logcat -d -s Radares > $V/radares.txt; cat $V/radares.txt
 [ $(grep -c "aviso: " $V/radares.txt) -ge 3 ]
+adb logcat -d -s Indicaciones | tee $V/voces.txt
+grep -q "radar: radar_500 maxima_60 baja" $V/voces.txt; grep -q "radar: baja maxima_60 radar_50" $V/voces.txt; ! grep -q "No sonó" $V/voces.txt
 grep -q "alarma: pasado" $V/radares.txt; grep -q "alarma: fin" $V/radares.txt
 adb shell dumpsys activity services ar.launcherauto | grep -m1 "isForeground=true"
 # al volver al frente y pasar a la versión sin mapa, tiene que usar el que ya guardó

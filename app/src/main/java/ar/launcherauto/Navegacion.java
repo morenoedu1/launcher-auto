@@ -54,7 +54,7 @@ final class Navegacion {
     private Navegacion(Context c, Paquete p) {
         this.c = c;
         this.p = p;
-        locutor = new Locutor(c);
+        locutor = Locutor.de(c);
     }
 
     /** Sólo contesta la última búsqueda pedida. */
@@ -108,7 +108,7 @@ final class Navegacion {
     void terminar() {
         nav = null;
         simulando = false;
-        locutor.callar();
+        locutor.callar(Locutor.VIAJE);
         Radares.revisar(c);
     }
 
@@ -116,10 +116,10 @@ final class Navegacion {
         List<String> l = new ArrayList<>();
         l.add("en_100");
         l.add("derecha");
-        locutor.decir(l);
+        locutor.indicar(l);
     }
 
-    void callar() { locutor.callar(); }
+    void callar() { locutor.callar(Locutor.VIAJE); }
 
     /** Del GPS de verdad. */
     void gps(Location l) {
@@ -130,7 +130,7 @@ final class Navegacion {
     void mover(double x, double y, double v, double rumbo) {
         Navegador n = nav;
         if (n == null) return;
-        locutor.decir(n.mover(x, y, v));
+        locutor.indicar(n.mover(x, y, v));
         if (n.llego) {
             c.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().remove("pendiente").apply();
             h.postDelayed(() -> { if (nav == n) { nav = null; simulando = false; Radares.revisar(c); } }, 6000);
@@ -140,7 +140,7 @@ final class Navegacion {
         if (!n.perdido || recalculando || t - ultimoIntento < 6000) return;
         recalculando = true;
         ultimoIntento = t;
-        locutor.decir(Collections.singletonList("recalculando"));
+        locutor.indicar(Collections.singletonList("recalculando"));
         calcular(x, y, rumbo, dx, dy, n.ruta.destino, r -> {
             recalculando = false;
             if (r != null && nav == n) {

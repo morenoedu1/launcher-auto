@@ -76,6 +76,12 @@ jobs:
         with:
           path: app/src/main/assets/voz
           key: voces-${{ hashFiles('herramientas/voces.py') }}
+      - name: Revisar que estén todas las grabaciones
+        run: |
+          cd app/src/main/assets/voz
+          for m in $(seq 50 50 500); do test -s radar_$m.ogg; test -s camara_$m.ogg; done
+          for m in $(seq 20 10 130); do test -s maxima_$m.ogg; done
+          test -s baja.ogg; test -s prendidos.ogg; ls | wc -l
       - name: Anotar la versión del mapa y traer la letra técnica
         run: |
           cd app/src/main/assets
