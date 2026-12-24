@@ -30,7 +30,7 @@ import ar.launcherauto.radares.nucleo.Punto;
 public class Agregar extends Activity implements LocationListener {
     static final String ID = "id";
     private static final int[] VELOCIDADES = {40, 60, 80, 90, 100, 110, 120, 130};
-    private static final int[] ATRAS = {50, 100, 150, 200, 300, 500};
+    private static final int[] DISTANCIAS = {50, 100, 150, 200, 300, 500};
     private static final long ESPERA = 45000;
     private static final float PRECISION_MAXIMA = 60;
 
@@ -42,7 +42,8 @@ public class Agregar extends Activity implements LocationListener {
     private boolean editando, esperando;
     /** Ya contestó todo y va a tocar justo cuando pase al lado. */
     private boolean porPasar;
-    private int metrosAtras;
+    /** Del punto donde tocó al radar: negativo es para atrás. */
+    private int metros;
     private long toque;
     private TextView estado;
 
@@ -72,7 +73,7 @@ public class Agregar extends Activity implements LocationListener {
         reloj.removeCallbacksAndMessages(null);
         gps.removeUpdates(this);
         puntos.clear();
-        metrosAtras = 0;
+        metros = 0;
         String id = getIntent().getStringExtra(ID);
         editando = id != null;
         if (editando) {
@@ -189,31 +190,37 @@ public class Agregar extends Activity implements LocationListener {
             guardar();
             return;
         }
-        LinearLayout c = pantalla("Cuando tocaste, ¿dónde estaba?");
-        fila(c, 72, Vistas.boton(this, "Justo al lado", 20, true, this::guardar));
-        fila(c, 72, Vistas.boton(this, "Ya lo había pasado", 20, false, this::preguntarMetros));
-        fila(c, 72, Vistas.boton(this, "Todavía no llegué", 20, false, () -> {
-            porPasar = true;
-            LinearLayout d = pantalla("Tocá justo cuando pases");
-            fila(d, 220, Vistas.boton(this, "¡AHORA!", 44, true, this::pasando));
-            fila(d, 56, Vistas.boton(this, "Cancelar", 16, false, this::finish));
-        }));
+        LinearLayout c = pantalla("¿Dónde está el radar?");
+        fila(c, 72, Vistas.boton(this, "Justo donde toqué", 20, true, this::guardar));
+        fila(c, 72, Vistas.boton(this, "Antes: ya lo pasé", 20, false, () -> preguntarMetros(-1)));
+        fila(c, 72, Vistas.boton(this, "Después: todavía no llegué", 20, false, () -> preguntarMetros(1)));
         fila(c, 56, Vistas.boton(this, "Volver", 16, false, this::preguntarSentido));
     }
 
-    private void preguntarMetros() {
-        LinearLayout c = pantalla("¿Cuánto antes estaba?");
-        for (int i = 0; i < ATRAS.length; i += 2) {
-            fila(c, 72, metros(ATRAS[i]), metros(ATRAS[i + 1]));
+    /** lado: -1 si el radar quedó atrás del punto donde tocó, 1 si está más adelante. */
+    private void preguntarMetros(int lado) {
+        LinearLayout c = pantalla(lado < 0 ? "¿Cuántos metros antes?" : "¿Cuántos metros después?");
+        for (int i = 0; i < DISTANCIAS.length; i += 2) {
+            fila(c, 72, metros(lado, DISTANCIAS[i]), metros(lado, DISTANCIAS[i + 1]));
+        }
+        if (lado > 0) {
+            fila(c, 64, Vistas.boton(this, "No sé: toco cuando pase", 18, false, this::esperarPaso));
         }
         fila(c, 56, Vistas.boton(this, "Volver", 16, false, this::preguntarLugar));
     }
 
-    private TextView metros(int m) {
+    private TextView metros(int lado, int m) {
         return Vistas.boton(this, m + " m", 26, false, () -> {
-            metrosAtras = m;
+            metros = lado * m;
             guardar();
         });
+    }
+
+    private void esperarPaso() {
+        porPasar = true;
+        LinearLayout c = pantalla("Tocá justo cuando pases");
+        fila(c, 220, Vistas.boton(this, "¡AHORA!", 44, true, this::pasando));
+        fila(c, 56, Vistas.boton(this, "Cancelar", 16, false, this::finish));
     }
 
     private void pasando() {
@@ -239,11 +246,11 @@ public class Agregar extends Activity implements LocationListener {
             radar.lat = p.lat;
             radar.lon = p.lon;
             radar.rumboMarcado = p.rumbo;
-            if (metrosAtras > 0) {
+            if (metros != 0) {
                 if (Double.isNaN(p.rumbo)) {
                     sinCorrer = true;
                 } else {
-                    double[] l = Punto.correr(p.lat, p.lon, p.rumbo, -metrosAtras);
+                    double[] l = Punto.correr(p.lat, p.lon, p.rumbo, metros);
                     radar.lat = l[0];
                     radar.lon = l[1];
                 }
@@ -260,7 +267,7 @@ public class Agregar extends Activity implements LocationListener {
             cerrar("No se pudo guardar: " + e.getMessage());
             return;
         }
-        cerrar(sinCorrer ? "Guardado donde tocaste: estabas parado y no pude correrlo para atrás"
+        cerrar(sinCorrer ? "Guardado donde tocaste: estabas parado y no sé para qué lado correrlo"
                 : faltaRumbo ? "Guardado para los dos lados: estabas parado y no sé para dónde ibas"
                 : "Guardado: " + radar.titulo());
     }

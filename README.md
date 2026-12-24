@@ -2,7 +2,7 @@
 
 App chica para marcar radares desde un widget. Va en esta rama, separada del launcher.
 
-- El punto que se guarda es donde estabas al tocar el widget, no donde terminaste de elegir. Si ya lo habías pasado se corre para atrás, y si no llegaste se marca con "¡AHORA!".
+- El punto que se guarda es donde estabas al tocar el widget, no donde terminaste de elegir. Después se puede correr unos metros antes o después sobre la dirección en la que ibas.
 - `nucleo/Punto.java`: cálculo de posición, sin Android. Se prueba con `herramientas/PruebaPunto.java`.
 - `Almacen.java`: guarda `radares.json` en el teléfono.
 

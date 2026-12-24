@@ -34,9 +34,11 @@ adb exec-out screencap -p > $S/1-inicio.png
 tocar "Agregar radar"; adb exec-out screencap -p > $S/2-lado.png
 tocar "los dos lados"; adb exec-out screencap -p > $S/3-velocidad.png
 tocar "110"; adb exec-out screencap -p > $S/3b-lugar.png
-tocar "Ya lo había"; adb exec-out screencap -p > $S/3c-metros.png
-tocar "Volver"; tocar "Justo al lado"; sleep 6; adb exec-out screencap -p > $S/4-lista.png
-tocar "Agregar radar"; tocar "Cámara"; tocar "Todavía no"
+tocar "Antes:"; adb exec-out screencap -p > $S/3c-metros.png
+tocar "Volver"; tocar "Justo donde"; sleep 6; adb exec-out screencap -p > $S/4-lista.png
+tocar "Agregar radar"; tocar "Cámara"; tocar "Después:"
+adb exec-out screencap -p > $S/4a-despues.png
+tocar "toco cuando pase"
 adb exec-out screencap -p > $S/4b-ahora.png
 tocar "AHORA"; sleep 4
 adb exec-out screencap -p > $S/5-dos.png
