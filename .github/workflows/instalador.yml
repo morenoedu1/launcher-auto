@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   armar:
-    if: github.ref_name != 'vista'
+    if: github.ref_name == 'primera-version'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -90,6 +90,6 @@ jobs:
         run: |
           cp app/build/outputs/apk/telefono/release/app-telefono-release.apk launcher-telefono.apk
           cp app/build/outputs/apk/estereo/release/app-estereo-release.apk launcher-estereo.apk
-          gh release create "v0.3.${{ github.run_number }}" launcher-telefono.apk launcher-estereo.apk --target "${{ github.sha }}" \
-            --title "Launcher del auto 0.3.${{ github.run_number }}" \
+          gh release create "v0.4.${{ github.run_number }}" launcher-telefono.apk launcher-estereo.apk --target "${{ github.sha }}" \
+            --title "Launcher del auto 0.4.${{ github.run_number }}" \
             --notes "Para el teléfono, bajá launcher-telefono.apk. Para la pantalla del auto, launcher-estereo.apk. Calles: © colaboradores de OpenStreetMap, licencia ODbL."

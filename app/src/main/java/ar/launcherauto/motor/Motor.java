@@ -9,7 +9,8 @@ import java.util.Map;
 public final class Motor {
     static final float ALTO_BOTON = 158;
     public static final float[][] BOTON = new float[7][2];
-    public static final int AJUSTES = 6, ANTERIOR = 7, PAUSA = 8, SIGUIENTE = 9, CANCION = 10;
+    public static final int AJUSTES = 6, ANTERIOR = 7, PAUSA = 8, SIGUIENTE = 9, CANCION = 10, RADARES = 11;
+    static final float RADAR_X = 1142, RADAR_Y = 44;
     private static final float CX = 640, CY = 360, R = 299, AUTO_Y = 470;
 
     static {
@@ -34,6 +35,8 @@ public final class Motor {
     public String hora = "", fecha = "", estado = "";
     public int colorEstado = 0xFFFFCA7B;
     public boolean internet;
+    /** Avisos de radares prendidos. */
+    public boolean radares;
     /** Botón apretado, o -1. */
     public int apretado = -1;
     // música
@@ -57,7 +60,8 @@ public final class Motor {
     int tintaMetal() { return Tablero.luz(metal) > .5 ? 0xFF14171B : 0xFFF6F7F9; }
 
     public static int tocar(float x, float y) {
-        if (Math.hypot(x - BOTON[6][0], y - BOTON[6][1]) < 46) return AJUSTES;
+        if (x > 1182 && y < 88) return AJUSTES;
+        if (x > 1096 && y < 88) return RADARES;
         boolean der = x > CX;
         float u = der ? 2 * CX - x : x;
         if (u > Tablero.orilla(y, 0) || u < 10) return -1;
@@ -208,7 +212,8 @@ public final class Motor {
         if (!internet) g.raya(x - 14, 60, x + 14, 32, 3, 0xFFFF7A6E);
         g.texto(internet ? "Conectado" : "Sin internet", x + 30, 35, 19, true, 0, ci);
         g.texto(fecha, x + 30, 59, 19, false, 0, 0xFFE4E5E8);
-        g.texto(estado, 1178, 45, 20, true, 2, colorEstado);
+        g.texto(estado, 1098, 45, 20, true, 2, colorEstado);
+        radar(g);
         musica(g);
         ubicacion(g);
         if (apretado >= 0) resaltar(g);
@@ -224,9 +229,24 @@ public final class Motor {
         g.texto("km/h", CX, y + 30, 18, true, 1, mezcla(detalle, 0xFFFFFFFF, .35));
     }
 
+    /** El botón de los avisos: encendido se ilumina con el color de los detalles. */
+    private void radar(Lienzo g) {
+        float x = RADAR_X, y = RADAR_Y;
+        if (radares) {
+            g.ovalo(x, y, 24, 24, 0xFF14171B);
+            g.arco(x, y, 24, 3, 0, 360, detalle);
+            Iconos.dibujar(g, Iconos.RADAR, "", x + 1, y, 30, mezcla(detalle, 0xFFFFFFFF, .25));
+        } else {
+            Iconos.dibujar(g, Iconos.RADAR, "", x + 1, y, 30, tintaMetal());
+            g.raya(x - 13, y + 14, x + 13, y - 14, 6, metal);
+            g.raya(x - 13, y + 14, x + 13, y - 14, 3, tintaMetal());
+        }
+    }
+
     private void resaltar(Lienzo g) {
         int luz = Tablero.luz(metal) > .5 ? 0x33000000 : 0x33FFFFFF;
         if (apretado == AJUSTES) { g.ovalo(BOTON[6][0], BOTON[6][1], 29, 29, luz); return; }
+        if (apretado == RADARES) { g.ovalo(RADAR_X, RADAR_Y, 29, 29, luz); return; }
         if (apretado >= ANTERIOR) {
             if (apretado < CANCION) g.ovalo(90 + (apretado - ANTERIOR) * 100, 662, 28, 28, 0x55FFFFFF);
             return;

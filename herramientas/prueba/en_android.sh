@@ -39,7 +39,7 @@ python3 - <<'P' > /tmp/toques
 from PIL import Image
 w, h = Image.open('/tmp/vista/android-gps.png').size
 e = min(w / 1280, h / 720)
-for x, y in ((1222, 44), (1130, 329), (150, 606)):
+for x, y in ((1222, 44), (1130, 329), (150, 606), (1142, 44)):
     print(round((w - 1280 * e) / 2 + x * e), round((h - 720 * e) / 2 + y * e))
 P
 adb shell input tap $(sed -n 1p /tmp/toques); sleep 3
@@ -57,6 +57,18 @@ adb exec-out screencap -p > $V/android-ajustes2.png
 toca() { adb shell uiautomator dump /sdcard/u.xml > /dev/null || true; adb shell cat /sdcard/u.xml > /tmp/u.xml; adb shell input tap $(python3 -c "import re,sys;m=re.search(r'text=\"'+sys.argv[1]+r'[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)',open('/tmp/u.xml').read());a=list(map(int,m.groups()));print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$1"); sleep 2; }
 (toca 'Elegir el'; toca 'Derecha, medio'; adb exec-out screencap -p > $V/android-iconos.png; adb shell input keyevent 4) || true
 adb shell input keyevent 4; sleep 1
+# radares: prender, pasar a otra app y acercarse a uno por el sur, a 80 km/h
+adb shell am start -W -n ar.launcherauto/.Principal; sleep 3
+adb shell input tap $(sed -n 4p /tmp/toques); sleep 6
+adb exec-out screencap -p > $V/android-radares.png
+adb shell input keyevent 3; sleep 2
+for i in $(seq 0 34); do
+  adb emu geo fix -61.977694 "$(python3 -c "print(-33.712083 + (-700 + $i * 22) / 111195)")" 90 8 43 > /dev/null
+  sleep 1
+done
+adb logcat -d -s Radares > $V/radares.txt; cat $V/radares.txt
+[ $(grep -c "aviso: " $V/radares.txt) -ge 3 ]
+adb shell dumpsys activity services ar.launcherauto | grep -m1 "isForeground=true"
 adb logcat -d > /tmp/log.txt
 grep -E "AndroidRuntime|FATAL" /tmp/log.txt | tee $V/errores.txt || true
 adb shell pidof ar.launcherauto

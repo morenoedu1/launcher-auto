@@ -125,6 +125,7 @@ public final class Principal extends Activity implements LocationListener {
         pantalla.andar(true);
         reloj.post(cadaSegundo);
         musica.escuchar(true);
+        if (Radares.prendido(this) && permiso()) Radares.prender(this);
         escucharGps();
     }
 
@@ -184,6 +185,7 @@ public final class Principal extends Activity implements LocationListener {
 
     private void actualizarEstado() {
         musica.leer(motor, pantalla.pintor);
+        motor.radares = Radares.prendido(this);
         int modo = indice("dianoche", 3, 0);
         boolean noche = modo == 2 || modo == 0 && Sol.deNoche(guia.y / Mapa.UNI - 90, guia.x / Mapa.UNI - 180, System.currentTimeMillis());
         if (noche != motor.deNoche) {
@@ -236,6 +238,7 @@ public final class Principal extends Activity implements LocationListener {
 
     private void tocado(int i, boolean largo) {
         if (i == Motor.AJUSTES) { ajustes(); return; }
+        if (i == Motor.RADARES) { cambiarRadares(); return; }
         if (i > Motor.AJUSTES) {
             if (i != Motor.CANCION) musica.tecla(i == Motor.ANTERIOR ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : i == Motor.PAUSA ? KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE : KeyEvent.KEYCODE_MEDIA_NEXT);
             else if (musica.permiso() || musica.haySpotify()) musica.abrir();
@@ -287,6 +290,23 @@ public final class Principal extends Activity implements LocationListener {
         }));
     }
 
+    private void cambiarRadares() {
+        if (Radares.prendido(this)) {
+            Radares.apagar(this);
+            Toast.makeText(this, "Avisos de radares apagados", Toast.LENGTH_SHORT).show();
+        } else if (!permiso()) {
+            Toast.makeText(this, "Para avisar de los radares hace falta el permiso de ubicación", Toast.LENGTH_LONG).show();
+            pidiendo = false;
+            escucharGps();
+        } else {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+            Radares.prender(this);
+            Toast.makeText(this, "Avisos de radares prendidos", Toast.LENGTH_SHORT).show();
+        }
+        motor.radares = Radares.prendido(this);
+    }
+
     // ---- ajustes ----
     private void ajustes() {
         String[] o = {"Color del auto", "Detalles y separadores", "Costuras", "Cuero", "Aluminio", "Mapa de día y de noche", "Distancia del mapa",
@@ -313,7 +333,7 @@ public final class Principal extends Activity implements LocationListener {
                 case 11: pedirMusica(); break;
                 case 12: simular(); break;
                 default:
-                    mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles y edificios: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
+                    mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles, edificios y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
             }
         }));
     }

@@ -91,6 +91,7 @@ public class Prueba implements Lienzo {
             o.metal = 0xFFA9AFB6; o.fecha = "jue 24 dic"; o.cancion = tema == 1 ? null : "Canción de ejemplo"; o.artista = tema == 1 ? "Tocá acá para conectarla" : "Artista"; o.sonando = tema == 0; o.avance = tema == 1 ? -1 : .4;
             if (tema == 1) { o.cuero = 0xFF4A1620; o.metal = 0xFF565C64; o.detalle = 0xFFFF6257; o.costura = 0xFFE4E5E8; }
             if (tema == 2) { o.deNoche = true; o.cuero = 0xFF24262A; o.detalle = 0xFF4DA3FF; o.costura = 0xFF4DA3FF; }
+            o.radares = tema != 1;
             o.hora = "14:40"; o.estado = "Simulación"; o.colorEstado = 0xFF8BE0AB; o.internet = c % 2 == 0;
             String[] pk = {"com.navradio", "com.google.android.youtube", "com.spotify.music", "com.google.android.apps.maps", "", ""};
             for (int i = 0; i < 6; i++) o.contorno[i] = i == 4 ? Iconos.TODAS : i == 5 ? -1 : Iconos.para(pk[i], o.nombres[i]);
