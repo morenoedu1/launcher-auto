@@ -7,10 +7,13 @@ version() { adb shell dumpsys package ar.launcherauto | grep -m1 versionName | t
 foto() { adb exec-out screencap -p > $V/$1.png; }
 mirar() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1 || true; adb shell cat /sdcard/u.xml > $V/u.xml; }
 toca() {
-  mirar
-  P=$(python3 herramientas/prueba/toca.py $V/u.xml "$1")
-  [ -n "$P" ] || { echo "No está en pantalla: $1"; foto falla; adb logcat -d -s Actualizar; exit 1; }
-  adb shell input tap $P; sleep 2
+  for k in 1 2 3 4 5 6; do
+    mirar
+    P=$(python3 herramientas/prueba/toca.py $V/u.xml "$1")
+    if [ -n "$P" ]; then adb shell input tap $P; sleep 2; return 0; fi
+    adb shell input swipe 512 420 512 220 400; sleep 1
+  done
+  echo "No está en pantalla: $1"; foto falla; adb logcat -d -s Actualizar; exit 1
 }
 adb install $V/anterior.apk
 adb shell pm grant ar.launcherauto android.permission.ACCESS_FINE_LOCATION
@@ -21,7 +24,6 @@ VIEJA=$(version); echo "instalada $VIEJA, publicada $NUEVA"; [ "$VIEJA" != "$NUE
 adb shell am start -W -n ar.launcherauto/.Principal; sleep 12
 foto inicio
 adb shell input tap $((1222 * 1024 / 1280)) $((44 * 600 / 720)); sleep 2
-adb shell input swipe 500 500 500 100 300; sleep 1
 # si ya la encontró solo, el botón dice "Actualizar a la versión"
 toca '(?:Buscar act|Actualizar a la)'; sleep 8; foto encontrada
 toca '(?:Actualizar|ACTUALIZAR)"'

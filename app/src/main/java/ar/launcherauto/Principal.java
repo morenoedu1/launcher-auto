@@ -10,7 +10,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
@@ -38,6 +37,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import android.widget.GridView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.view.Gravity;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.io.IOException;
+import ar.launcherauto.motor.Estilo;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 
@@ -78,6 +85,7 @@ public final class Principal extends Activity implements LocationListener {
     private Actualizador actualizador;
     private Actualizador.Version nueva;
     private Temperatura temperatura;
+    private List<Estilo> estilos = new ArrayList<>();
     private Navegacion navegacion;
     private int segundos;
     private long ultimaLectura;
@@ -102,12 +110,11 @@ public final class Principal extends Activity implements LocationListener {
         gps = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         actualizador = new Actualizador(this);
         archivo = new ArchivoMapa(this);
-        if (Pintor.tecno == null) {
-            try {
-                Pintor.tecno = Typeface.createFromAsset(getAssets(), "tecno.ttf");
-            } catch (RuntimeException e) {
-                Log.w("Letra", e);
-            }
+        if (Pintor.tecno == null) Pintor.cargar(getAssets());
+        try {
+            estilos = Estilo.leer(getAssets().open("estilos/tabla.txt"));
+        } catch (IOException | RuntimeException e) {
+            Log.w("Estilo", e);
         }
         try {
             Paquete p = new Paquete(archivo.abrir());
@@ -213,7 +220,7 @@ public final class Principal extends Activity implements LocationListener {
         boolean noche = modo == 2 || modo == 0 && Sol.deNoche(guia.y / Mapa.UNI - 90, guia.x / Mapa.UNI - 180, System.currentTimeMillis());
         if (noche != motor.deNoche) {
             motor.deNoche = noche;
-            pantalla.rehacerFondo();
+            aplicarAjustes();
         }
 Locale ar = new Locale("es", "AR");
         String d = new SimpleDateFormat("EEEE", ar).format(new Date());
@@ -439,55 +446,146 @@ Locale ar = new Locale("es", "AR");
 
     // ---- ajustes ----
     private void ajustes() {
-        String[] o = {"Color del auto", "Detalles y separadores", "Costuras", "Cuero", "Aluminio", "Mapa de día y de noche", "Distancia del mapa",
-                "Edificios en relieve: " + (motor.relieve ? "sí" : "no"), "Cambiar un botón", "Íconos de contorno: " + (datos.getBoolean("contorno", true) ? "sí" : "no"), "Elegir el ícono de un botón", "Conectar la música", guia.simula ? "Terminar la simulación" : "Simular un paseo",
-                nueva != null ? "Actualizar a la versión " + nueva.nombre : "Buscar actualización (tenés la " + Actualizador.actual(this) + ")", "Temperatura de afuera", "Volumen de las indicaciones", "Radares del teléfono", "Avisos de radares: " + (Locutor.radaresHablados(this) ? "con voz" : "sólo campanita"), "Acerca del mapa"};
-        mostrar(new AlertDialog.Builder(this).setTitle("Ajustes").setItems(o, (d, w) -> {
-            switch (w) {
-                case 0: elegir("auto", "Color del auto", AUTOS, AUTO, 0); break;
-                case 1: elegir("tono", "Detalles y separadores", TONOS, TONO, 0); break;
-                case 2: elegir("costura", "Costuras", TONOS, TONO, 0); break;
-                case 3: elegir("cuero", "Cuero", CUEROS, CUERO, 0); break;
-                case 4: elegir("metal", "Aluminio", METALES, METAL, 6); break;
-                case 5: elegir("dianoche", "Mapa de día y de noche", MAPAS, null, 0); break;
-                case 6: elegir("zoom", "Distancia del mapa", ZOOMS, null, 1); break;
-                case 7:
-                    datos.edit().putBoolean("relieve", !motor.relieve).apply();
-                    aplicarAjustes();
-                    break;
-                case 8: queBoton(this::elegirApp); break;
-                case 9:
-                    datos.edit().putBoolean("contorno", !datos.getBoolean("contorno", true)).apply();
-                    cargarBotones();
-                    break;
-                case 10: queBoton(this::elegirIcono); break;
-                case 11: pedirMusica(); break;
-                case 12: simular(); break;
-                case 13: buscarNueva(true, false); break;
-                case 14:
-                    mostrar(new AlertDialog.Builder(this).setTitle("Temperatura de afuera").setMessage((temperatura.actual() == null ? "El launcher todavía no la recibió. Suele llegar cuando cambia, con el auto en marcha. Si no aparece, mandale a Claude una foto de esto:\n\n"
-                            : "Afuera hay " + temperatura.actual() + " grados.\n\n") + temperatura.detalle()).setPositiveButton("Listo", null));
-                    break;
-                case 15: volumen(); break;
-                case 16:
-                    boolean avisa = Radares.prendido(this);
-                    if (avisa) DelTelefono.pedir(this); // también lo deja callado
-                    int k = DelTelefono.cargar(this, new ArrayList<>(), new java.util.HashSet<>());
-                    long hace = (System.currentTimeMillis() - datos.getLong("telefonoCuando", 0)) / 60000;
-                    mostrar(new AlertDialog.Builder(this).setTitle("Radares del teléfono").setMessage((k < 0 ? "Todavía no llegaron. El estéreo tiene que usar el internet de tu teléfono, y la app Radares tiene que estar actualizada y con los avisos prendidos."
-                            : (k == 1 ? "Hay 1 radar marcado por vos." : "Hay " + k + " radares marcados por vos.") + " Se actualizaron hace " + (hace < 60 ? hace + " minutos." : hace / 60 + " horas."))
-                            + (avisa ? "" : "\n\nLos avisos del launcher están apagados, así que ahora no se los pido al teléfono: así sigue avisando él.")).setPositiveButton("Listo", null));
-                    break;
-                case 17:
-                    mostrar(new AlertDialog.Builder(this).setTitle("Avisos de radares").setSingleChoiceItems(new String[]{"Con voz", "Sólo campanita"}, Locutor.radaresHablados(this) ? 0 : 1, (x, q) -> {
-                        datos.edit().putBoolean("radaresHablados", q == 0).apply();
-                        Locutor.de(this).radar("Radar a 300 metros. Máxima 60. Bajá la velocidad.");
-                    }).setPositiveButton("Listo", null));
-                    break;
-                default:
-                    mostrar(new AlertDialog.Builder(this).setTitle("Acerca del mapa").setMessage("Calles, edificios, lugares y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nVoz: Piper, es_AR daniela, sobre grabaciones de OpenSLR 61, con licencia CC BY-SA 4.0.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
+        Estilo e = estilo();
+        Map<String, Runnable> o = new LinkedHashMap<>();
+        o.put("Estilo: " + (e == null ? "Aluminio" : e.nombre), this::elegirEstilo);
+        if (e != null) {
+            o.put("Color de fondo: " + e.nombreColor, () -> elegirFondo(e));
+            o.put("Color de los detalles", () -> {
+                String[] n = new String[TONOS.length + 1];
+                int[] c = new int[n.length];
+                n[0] = "El que trae el estilo";
+                c[0] = motor.estilo().detalle;
+                System.arraycopy(TONOS, 0, n, 1, TONOS.length);
+                System.arraycopy(TONO, 0, c, 1, TONOS.length);
+                elegir("det_" + e.id, "Color de los detalles", n, c, 0);
+            });
+        } else {
+            o.put("Detalles y separadores", () -> elegir("tono", "Detalles y separadores", TONOS, TONO, 0));
+            o.put("Costuras", () -> elegir("costura", "Costuras", TONOS, TONO, 0));
+            o.put("Cuero", () -> elegir("cuero", "Cuero", CUEROS, CUERO, 0));
+            o.put("Aluminio", () -> elegir("metal", "Aluminio", METALES, METAL, 6));
+        }
+        o.put("Color del auto", () -> elegir("auto", "Color del auto", AUTOS, AUTO, 0));
+        // los estilos oscuros se ven igual de día y de noche
+        if (e == null || !e.noche.isEmpty()) o.put("Mapa de día y de noche", () -> elegir("dianoche", "Mapa de día y de noche", MAPAS, null, 0));
+        o.put("Distancia del mapa", () -> elegir("zoom", "Distancia del mapa", ZOOMS, null, 1));
+        o.put("Edificios en relieve: " + (motor.relieve ? "sí" : "no"), () -> {
+            datos.edit().putBoolean("relieve", !motor.relieve).apply();
+            aplicarAjustes();
+        });
+        o.put("Cambiar un botón", () -> queBoton(this::elegirApp));
+        o.put("Íconos de contorno: " + (datos.getBoolean("contorno", true) ? "sí" : "no"), () -> {
+            datos.edit().putBoolean("contorno", !datos.getBoolean("contorno", true)).apply();
+            cargarBotones();
+        });
+        o.put("Elegir el ícono de un botón", () -> queBoton(this::elegirIcono));
+        o.put("Conectar la música", this::pedirMusica);
+        o.put(guia.simula ? "Terminar la simulación" : "Simular un paseo", this::simular);
+        o.put(nueva != null ? "Actualizar a la versión " + nueva.nombre : "Buscar actualización (tenés la " + Actualizador.actual(this) + ")", () -> buscarNueva(true, false));
+        o.put("Temperatura de afuera", () -> {
+            mostrar(new AlertDialog.Builder(this).setTitle("Temperatura de afuera").setMessage((temperatura.actual() == null ? "El launcher todavía no la recibió. Suele llegar cuando cambia, con el auto en marcha. Si no aparece, mandale a Claude una foto de esto:\n\n"
+                    : "Afuera hay " + temperatura.actual() + " grados.\n\n") + temperatura.detalle()).setPositiveButton("Listo", null));
+        });
+        o.put("Volumen de las indicaciones", this::volumen);
+        o.put("Radares del teléfono", () -> {
+            boolean avisa = Radares.prendido(this);
+            if (avisa) DelTelefono.pedir(this); // también lo deja callado
+            int k = DelTelefono.cargar(this, new ArrayList<>(), new java.util.HashSet<>());
+            long hace = (System.currentTimeMillis() - datos.getLong("telefonoCuando", 0)) / 60000;
+            mostrar(new AlertDialog.Builder(this).setTitle("Radares del teléfono").setMessage((k < 0 ? "Todavía no llegaron. El estéreo tiene que usar el internet de tu teléfono, y la app Radares tiene que estar actualizada y con los avisos prendidos."
+                    : (k == 1 ? "Hay 1 radar marcado por vos." : "Hay " + k + " radares marcados por vos.") + " Se actualizaron hace " + (hace < 60 ? hace + " minutos." : hace / 60 + " horas."))
+                    + (avisa ? "" : "\n\nLos avisos del launcher están apagados, así que ahora no se los pido al teléfono: así sigue avisando él.")).setPositiveButton("Listo", null));
+        });
+        o.put("Avisos de radares: " + (Locutor.radaresHablados(this) ? "con voz" : "sólo campanita"), () -> {
+            mostrar(new AlertDialog.Builder(this).setTitle("Avisos de radares").setSingleChoiceItems(new String[]{"Con voz", "Sólo campanita"}, Locutor.radaresHablados(this) ? 0 : 1, (x, q) -> {
+                datos.edit().putBoolean("radaresHablados", q == 0).apply();
+                Locutor.de(this).radar("Radar a 300 metros. Máxima 60. Bajá la velocidad.");
+            }).setPositiveButton("Listo", null));
+        });
+        o.put("Acerca de", () -> {
+            mostrar(new AlertDialog.Builder(this).setTitle("Acerca de").setMessage("Calles, edificios, lugares y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nVoz: Piper, es_AR daniela, sobre grabaciones de OpenSLR 61, con licencia CC BY-SA 4.0. Letras: Oxanium, DM Sans, Crimson Text y DejaVu, con licencias libres.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
+        });
+        List<Runnable> que = new ArrayList<>(o.values());
+        mostrar(new AlertDialog.Builder(this).setTitle("Ajustes").setItems(o.keySet().toArray(new String[0]), (d, w) -> que.get(w).run()));
+    }
+
+    // ---- estilos ----
+    private Estilo buscar(String id, String color) {
+        Estilo primero = null;
+        for (Estilo e : estilos) {
+            if (!e.id.equals(id)) continue;
+            if (e.color.equals(color)) return e;
+            if (primero == null) primero = e;
+        }
+        return primero;
+    }
+
+    /** El elegido, o null para el aluminio. */
+    private Estilo estilo() {
+        String id = datos.getString("estilo", "");
+        return buscar(id, datos.getString("color_" + id, ""));
+    }
+
+    private void elegirEstilo() {
+        List<Estilo> l = new ArrayList<>();
+        l.add(null);
+        for (Estilo e : estilos) if (l.stream().noneMatch(x -> x != null && x.id.equals(e.id))) l.add(buscar(e.id, datos.getString("color_" + e.id, "")));
+        Estilo a = estilo();
+        muestras("Elegí un estilo", l, false, a, e -> datos.edit().putString("estilo", e == null ? "" : e.id).apply());
+    }
+
+    private void elegirFondo(Estilo a) {
+        List<Estilo> l = new ArrayList<>();
+        for (Estilo e : estilos) if (e.id.equals(a.id) && !e.oculto) l.add(e);
+        muestras("Color de fondo: " + a.nombre, l, true, a, e -> datos.edit().putString("color_" + e.id, e.color).apply());
+    }
+
+    private interface Elegido { void es(Estilo e); }
+
+    /** Miniaturas de a tres. Al tocar una se aplica y se cierra. */
+    private void muestras(String titulo, List<Estilo> l, boolean porColor, Estilo actual, Elegido r) {
+        float d = getResources().getDisplayMetrics().density;
+        GridView g = new GridView(this);
+        g.setNumColumns(3);
+        g.setHorizontalSpacing((int) (10 * d));
+        g.setVerticalSpacing((int) (12 * d));
+        g.setPadding((int) (16 * d), (int) (12 * d), (int) (16 * d), (int) (12 * d));
+        g.setClipToPadding(false);
+        g.setAdapter(new ArrayAdapter<Estilo>(this, 0, l) {
+            @Override public View getView(int i, View v, ViewGroup p) {
+                Estilo e = l.get(i);
+                LinearLayout c = v instanceof LinearLayout ? (LinearLayout) v : new LinearLayout(Principal.this);
+                if (c.getChildCount() == 0) {
+                    c.setOrientation(LinearLayout.VERTICAL);
+                    ImageView f = new ImageView(Principal.this);
+                    f.setAdjustViewBounds(true);
+                    f.setPadding((int) (3 * d), (int) (3 * d), (int) (3 * d), (int) (3 * d));
+                    c.addView(f, new LinearLayout.LayoutParams(-1, -2));
+                    TextView t = new TextView(Principal.this);
+                    t.setTextSize(16);
+                    t.setTextColor(0xFFFFF7E6);
+                    t.setGravity(Gravity.CENTER);
+                    t.setPadding(0, (int) (4 * d), 0, 0);
+                    c.addView(t, new LinearLayout.LayoutParams(-1, -2));
+                }
+                ImageView f = (ImageView) c.getChildAt(0);
+                f.setImageBitmap(Pintor.abrir("muestra-" + (e == null ? "aluminio" : e.id + "-" + e.color)));
+                f.setBackgroundColor(e == actual ? 0xFFFFB02E : 0x33FFFFFF);
+                ((TextView) c.getChildAt(1)).setText(e == null ? "Aluminio" : porColor ? e.nombreColor : e.nombre);
+                return c;
             }
-        }));
+        });
+        AlertDialog a = new AlertDialog.Builder(this).setTitle(titulo).setView(g).setNegativeButton("Cerrar", null).create();
+        g.setOnItemClickListener((p, v, i, id) -> {
+            r.es(l.get(i));
+            aplicarAjustes();
+            actualizarEstado();
+            a.dismiss();
+        });
+        a.setOnDismissListener(x -> pantallaCompleta());
+        a.show();
+        a.getWindow().setLayout((int) (getResources().getDisplayMetrics().widthPixels * .92), WindowManager.LayoutParams.MATCH_PARENT);
     }
 
     private interface Boton { void usar(int i); }
@@ -527,7 +625,10 @@ Locale ar = new Locale("es", "AR");
 
     private void aplicarAjustes() {
         motor.auto = AUTO[indice("auto", AUTO.length, 0)];
-        motor.detalle = TONO[indice("tono", TONO.length, 0)];
+        Estilo e = estilo();
+        motor.vestir(e, e == null || e.noche.isEmpty() ? null : buscar(e.id, e.noche));
+        int t = e == null ? 0 : indice("det_" + e.id, TONO.length + 1, 0);
+        motor.detalle = e == null ? TONO[indice("tono", TONO.length, 0)] : t > 0 ? TONO[t - 1] : motor.estilo().detalle;
         motor.costura = TONO[indice("costura", TONO.length, 0)];
         motor.cuero = CUERO[indice("cuero", CUERO.length, 0)];
         motor.metal = METAL[indice("metal", METAL.length, 6)];

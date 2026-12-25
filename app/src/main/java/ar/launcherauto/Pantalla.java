@@ -73,6 +73,7 @@ final class Pantalla extends View implements Choreographer.FrameCallback {
         if (fondo == null) fondo = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         if (fondoViejo) {
             fondoViejo = false;
+            fondo.eraseColor(0);
             Canvas f = new Canvas(fondo);
             f.translate(dx, dy);
             f.scale(escala, escala);
@@ -84,12 +85,21 @@ final class Pantalla extends View implements Choreographer.FrameCallback {
         ultimo = t;
         porSegundo += (1 / Math.max(.005, dt) - porSegundo) * .05;
         guia.avanzar(dt);
-        c.drawBitmap(fondo, 0, 0, null);
+        boolean entero = motor.entero();
+        if (!entero) c.drawBitmap(fondo, 0, 0, null);
         c.save();
         c.translate(dx, dy);
         c.scale(escala, escala);
         pintor.c = c;
-        motor.cuadro(pintor, dt);
+        motor.mapa(pintor, dt);
+        if (entero) {
+            c.restore();
+            c.drawBitmap(fondo, 0, 0, null);
+            c.save();
+            c.translate(dx, dy);
+            c.scale(escala, escala);
+        }
+        motor.frente(pintor);
         c.restore();
     }
 

@@ -54,7 +54,17 @@ adb shell dumpsys gfxinfo ar.launcherauto | grep -E "Total frames|Janky|50th|90t
 adb shell input tap $(sed -n 1p /tmp/toques); sleep 2
 adb shell input swipe 500 500 500 150 300; sleep 1
 adb exec-out screencap -p > $V/android-ajustes2.png
-toca() { adb shell uiautomator dump /sdcard/u.xml > /dev/null || true; adb shell cat /sdcard/u.xml > /tmp/u.xml; adb shell input tap $(python3 -c "import re,sys;m=re.search(r'text=\"'+sys.argv[1]+r'[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)',open('/tmp/u.xml').read());a=list(map(int,m.groups()));print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$1"); sleep 2; }
+# busca un texto y lo toca; si no está, baja la lista de a poco
+toca() {
+  for k in 1 2 3 4 5 6; do
+    adb shell uiautomator dump /sdcard/u.xml > /dev/null || true
+    adb shell cat /sdcard/u.xml > /tmp/u.xml
+    D=$(python3 herramientas/prueba/toca.py /tmp/u.xml "$1")
+    if [ -n "$D" ]; then adb shell input tap $D; sleep 2; return 0; fi
+    adb shell input swipe 512 420 512 220 400; sleep 1
+  done
+  echo "No está en pantalla: $1"; return 1
+}
 (toca 'Elegir el'; toca 'Derecha, medio'; adb exec-out screencap -p > $V/android-iconos.png; adb shell input keyevent 4) || true
 adb shell input keyevent 4; sleep 1
 # radares: prender, pasar a otra app y acercarse a uno por el sur, a 80 km/h
@@ -78,7 +88,7 @@ adb install -r $A/launcher-estereo-sin-mapa.apk
 adb shell am start -W -n ar.launcherauto/.Principal; sleep 6
 adb exec-out screencap -p > $V/android-sin-mapa.png
 adb shell uiautomator dump /sdcard/u.xml > /dev/null || true; ! adb shell cat /sdcard/u.xml | grep -q "Falta el mapa"
-adb shell input tap $(sed -n 1p /tmp/toques); sleep 2; adb shell input swipe 500 500 500 100 300; sleep 1
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2
 toca 'Buscar act'; sleep 6; adb exec-out screencap -p > $V/android-actualizar.png
 adb shell input keyevent 4; sleep 1
 # los radares del teléfono: un servidor de mentira en el mismo equipo
@@ -92,7 +102,7 @@ grep "GET /avisar" /tmp/srv.log # al apagarlos, le devuelve la voz al teléfono
 pedidos() { grep -c "GET /radares.json" /tmp/srv.log || true; }
 ANTES=$(pedidos); [ "$ANTES" -ge 1 ]
 adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcherauto/.Principal; sleep 9
-adb shell input tap $(sed -n 1p /tmp/toques); sleep 2; adb shell input swipe 500 500 500 100 300; sleep 1
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2
 toca 'Radares del tel'; sleep 3
 adb exec-out screencap -p > $V/android-del-telefono.png
 adb shell uiautomator dump /sdcard/u.xml > /dev/null || true; adb shell cat /sdcard/u.xml | grep -q "sigue avisando"
@@ -113,6 +123,29 @@ echo "pedidos con avisos prendidos: $ANTES, después de apagarlos: $(pedidos)"; 
 adb shell input tap $(sed -n 4p /tmp/toques); sleep 8
 adb emu geo fix -61.9777 -33.7121 90 8 5 > /dev/null; sleep 5
 echo "al volver a prenderlos: $(pedidos)"; [ "$(pedidos)" -gt "$ANTES" ]
+# estilos: elegir algunos desde el menú, con el viaje andando, y medir la fluidez de cada uno
+estilo() {
+  adb shell input tap $(sed -n 1p /tmp/toques); sleep 2
+  toca 'Estilo: '; sleep 2
+  [ "$2" = lista ] && adb exec-out screencap -p > $V/android-estilos.png
+  toca "$1\""; sleep 3
+  adb shell dumpsys gfxinfo ar.launcherauto reset > /dev/null; sleep 6
+  adb exec-out screencap -p > "$V/android-estilo-$3.png"
+  echo "$1: $(adb shell dumpsys gfxinfo ar.launcherauto | grep -E '50th percentile|90th percentile' | tr -s ' \r\n' ' ')" | tee -a $V/fluidez.txt
+}
+estilo 'Panorámico' lista panoramico
+estilo 'Noche' no noche
+estilo 'Gran turismo' no gt
+estilo 'Cuero acolchado' no cuero
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2
+toca 'Color de fondo'; sleep 2; adb exec-out screencap -p > $V/android-fondos.png
+toca 'Azul y plata"'; sleep 3; adb exec-out screencap -p > $V/android-cuero-azul.png
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2
+toca 'Color de los detalles'; sleep 2; adb shell input keyevent 4; sleep 1
+adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcherauto/.Principal; sleep 7
+adb exec-out screencap -p > $V/android-recordado.png
+! adb logcat -d -s Estilo Letra | grep -E " W | E "
+estilo 'Aluminio' no aluminio
 adb logcat -d > /tmp/log.txt
 grep -E "AndroidRuntime|FATAL" /tmp/log.txt | tee $V/errores.txt || true
 adb shell pidof ar.launcherauto

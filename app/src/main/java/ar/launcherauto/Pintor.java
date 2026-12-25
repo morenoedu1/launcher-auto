@@ -1,6 +1,8 @@
 package ar.launcherauto;
 
+import android.content.res.AssetManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -11,6 +13,10 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.util.Log;
+
+import java.io.IOException;
+import java.io.InputStream;
 
 import ar.launcherauto.motor.Lienzo;
 
@@ -63,7 +69,10 @@ final class Pintor implements Lienzo {
         c.save();
         c.translate(x, y);
         c.rotate(grados);
+        int f = familia;
+        familia = 0;
         letra(tam, true).setTextAlign(Paint.Align.CENTER);
+        familia = f;
         t.setStyle(Paint.Style.STROKE);
         t.setStrokeWidth(5);
         t.setStrokeJoin(Paint.Join.ROUND);
@@ -109,8 +118,8 @@ final class Pintor implements Lienzo {
     }
 
     private Paint letra(float tam, boolean negrita) {
-        t.setTypeface(negrita ? gruesa : fina);
-        t.setTextSize(tam);
+        t.setTypeface(familia == 0 || familia > 3 || letras[familia] == null ? negrita ? gruesa : fina : letras[familia][negrita ? 1 : 0]);
+        t.setTextSize(familia == 2 ? tam * 1.15f : familia == 3 ? tam * .92f : tam);
         return t;
     }
 
@@ -122,10 +131,63 @@ final class Pintor implements Lienzo {
 
     @Override public float ancho(String s, float tam, boolean negrita) { return letra(tam, negrita).measureText(s); }
 
-    /** Se carga una vez del instalador. */
+    /** Se cargan una vez del instalador. letras: por familia, normal, gruesa y la de la hora. */
     static Typeface tecno;
+    private static final Typeface[][] letras = new Typeface[4][];
+    private static AssetManager archivos;
+    private int familia;
+
+    static void cargar(AssetManager a) {
+        archivos = a;
+        try {
+            tecno = Typeface.createFromAsset(a, "tecno.ttf");
+        } catch (RuntimeException e) {
+            Log.w("Letra", e);
+        }
+    }
+
+    @Override public void familia(int i) {
+        familia = i;
+        if (i < 1 || i > 3 || letras[i] != null) return;
+        String n = "letras/" + new String[]{"", "dm", "crimson", "mono"}[i];
+        try {
+            letras[i] = new Typeface[]{Typeface.createFromAsset(archivos, n + ".ttf"), Typeface.createFromAsset(archivos, n + "-gruesa.ttf"), Typeface.createFromAsset(archivos, i == 1 ? n + "-hora.ttf" : i == 2 ? n + "-gruesa.ttf" : n + ".ttf")};
+        } catch (RuntimeException e) {
+            Log.w("Letra", e);
+        }
+    }
+
+    static Bitmap abrir(String nombre) {
+        try (InputStream s = archivos.open("estilos/" + nombre + ".webp")) {
+            return BitmapFactory.decodeStream(s);
+        } catch (IOException e) {
+            Log.w("Estilo", e);
+            return null;
+        }
+    }
+
+    // la imagen que se repite en cada cuadro queda a mano; las grandes se usan una vez
+    private String queImagen = "";
+    private Bitmap imagen;
+
+    @Override public void imagen(String nombre, float x, float y, float w, float h) {
+        Bitmap b = imagen;
+        if (!nombre.equals(queImagen)) {
+            b = abrir(nombre);
+            if (b == null) return;
+            if (w < 1000) { imagen = b; queImagen = nombre; }
+        }
+        q.set(x, y, x + w, y + h);
+        relleno(0xFF000000).setFilterBitmap(true);
+        c.drawBitmap(b, null, q, p);
+    }
 
     private Paint letraTecno(float tam) {
+        if (familia > 0) {
+            letra(tam, true);
+            if (familia < 4 && letras[familia] != null) t.setTypeface(letras[familia][2]);
+            return t;
+        }
         t.setTypeface(tecno != null ? tecno : gruesa);
         t.setTextSize(tam);
         return t;

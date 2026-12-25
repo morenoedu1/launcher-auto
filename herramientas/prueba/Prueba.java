@@ -40,7 +40,7 @@ public class Prueba implements Lienzo {
         AffineTransform o = g.getTransform();
         g.translate(x, y);
         g.rotate(Math.toRadians(a));
-        Shape f = f(t, true).createGlyphVector(g.getFontRenderContext(), s).getOutline(-ancho(s, t, true) / 2, t * .34f);
+        int fa = fam; fam = 0; Shape f = f(t, true).createGlyphVector(g.getFontRenderContext(), s).getOutline(-ancho(s, t, true) / 2, t * .34f); fam = fa;
         g.setColor(new Color(b, true));
         g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(f);
@@ -64,7 +64,13 @@ public class Prueba implements Lienzo {
         g.setStroke(new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(new Arc2D.Float(x - r, y - r, 2 * r, 2 * r, -d, -b, Arc2D.OPEN));
     }
-    Font f(float t, boolean n) { return new Font("SansSerif", n ? Font.BOLD : Font.PLAIN, 10).deriveFont(t * .93f); }
+    Font f(float t, boolean n) {
+        if (fam > 0 && fam < 4) {
+            String s = new String[]{"", "dm", "crimson", "mono"}[fam];
+            if (letras[fam] == null) letras[fam] = new Font[]{leer(s), leer(s + "-gruesa"), leer(fam == 1 ? s + "-hora" : fam == 2 ? s + "-gruesa" : s)};
+            return letras[fam][n ? 1 : 0].deriveFont(t * (fam == 2 ? 1.15f : fam == 3 ? .92f : 1));
+        }
+        return new Font("SansSerif", n ? Font.BOLD : Font.PLAIN, 10).deriveFont(t * .93f); }
     public void texto(String s, float x, float y, float t, boolean n, int al, int c) {
         g.setColor(new Color(c, true));
         g.setFont(f(t, n));
@@ -73,12 +79,28 @@ public class Prueba implements Lienzo {
     public float ancho(String s, float t, boolean n) { return (float) g.getFontMetrics(f(t, n)).getStringBounds(s, g).getWidth(); }
     static Font tecno;
     public void tecno(String s, float x, float y, float t, int al, int c) {
-        if (tecno == null) { texto(s, x, y, t, true, al, c); return; }
+        if (fam > 0 && fam < 4) { f(t, true); g.setColor(new Color(c, true)); g.setFont(letras[fam][2].deriveFont(t * (fam == 2 ? 1.15f : fam == 3 ? .92f : 1))); g.drawString(s, x - (float) g.getFontMetrics().getStringBounds(s, g).getWidth() * al / 2, y + t * .35f); return; }
+        if (fam == 4 || tecno == null) { texto(s, x, y, t, true, al, c); return; }
         g.setColor(new Color(c, true));
         g.setFont(tecno.deriveFont(t));
         g.drawString(s, x - anchoTecno(s, t) * al / 2, y + t * .35f);
     }
-    public float anchoTecno(String s, float t) { return tecno == null ? ancho(s, t, true) : (float) g.getFontMetrics(tecno.deriveFont(t)).getStringBounds(s, g).getWidth(); }
+    int fam;
+    public void familia(int i) { fam = i; }
+    static Font[][] letras = new Font[4][];
+    static Font leer(String n) { try { return Font.createFont(Font.TRUETYPE_FONT, new File("app/src/main/assets/letras/" + n + ".ttf")); } catch (Exception e) { throw new RuntimeException(e); } }
+    /** Las imágenes de los estilos, pasadas a PNG en esta carpeta. */
+    static String imagenes;
+    static final Map<String, BufferedImage> hechas = new HashMap<>();
+    public void imagen(String n, float x, float y, float w, float h) {
+        try {
+            BufferedImage im = hechas.get(n);
+            if (im == null) hechas.put(n, im = ImageIO.read(new File(imagenes, n + ".png")));
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(im, new AffineTransform(w / im.getWidth(), 0, 0, h / im.getHeight(), x, y), null);
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+    public float anchoTecno(String s, float t) { return fam > 0 || tecno == null ? ancho(s, t, true) : (float) g.getFontMetrics(tecno.deriveFont(t)).getStringBounds(s, g).getWidth(); }
     public void icono(int i, float x, float y, float l) { caja(x - l / 2, y - l / 2, l, l, l * .24f, new int[]{0xFFF5A623, 0xFFE8473B, 0xFF4FD183, 0xFF5AA9FF, 0xFFC3CCD4, 0xFFA98BFF}[i]); }
     public void recortarCirculo(float x, float y, float r) { pila.push(new Object[]{g.getClip(), g.getTransform()}); g.clip(new Ellipse2D.Float(x - r, y - r, 2 * r, 2 * r)); }
     public void guardar(float x, float y, float e) { pila.push(new Object[]{g.getClip(), g.getTransform()}); g.translate(x, y); g.scale(e, e); }

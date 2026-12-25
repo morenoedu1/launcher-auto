@@ -136,8 +136,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v0.6.${{ github.run_number }}" salida/*.apk --target "${{ github.sha }}" \
-            --title "Launcher del auto 0.6.${{ github.run_number }}" \
+          gh release create "v0.7.${{ github.run_number }}" salida/*.apk --target "${{ github.sha }}" \
+            --title "Launcher del auto 0.7.${{ github.run_number }}" \
             --notes "Para el teléfono, bajá launcher-telefono.apk. Para la pantalla del auto, launcher-estereo.apk. Los 'sin mapa' son para el botón de actualizar. Calles: © colaboradores de OpenStreetMap, licencia ODbL. mapa:$(cut -d' ' -f1 app/src/main/assets/mapa.txt)"
 
   actualizar:
