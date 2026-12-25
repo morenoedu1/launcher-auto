@@ -1,0 +1,15 @@
+// App de música de mentira, sólo para probar el launcher. No se publica.
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'ar.musicaprueba'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ar.musicaprueba'
+        minSdk 26
+        targetSdk 29
+        versionCode 1
+        versionName '1'
+    }
+}

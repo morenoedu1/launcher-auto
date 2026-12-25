@@ -24,6 +24,9 @@ public final class Guia {
     private int si, sd = 1, cruces;
     private double st;
 
+    /** Lo que va en el velocímetro. */
+    String velocidad() { return dudosa ? "–" : String.valueOf(Math.round(vel)); }
+
     public Guia(Mapa m) { mapa = m; }
 
     public double kx() { return 111320 / Mapa.UNI * Math.cos(Math.toRadians(y / Mapa.UNI - 90)); }
@@ -31,6 +34,27 @@ public final class Guia {
     public void ubicar(double lat, double lon) {
         x = gx = (lon + 180) * Mapa.UNI;
         y = gy = (lat + 90) * Mapa.UNI;
+        hayPosicion = true;
+    }
+
+    /** La posición es aproximada: no se sabe la velocidad. */
+    public boolean dudosa;
+
+    /** Lectura sin GPS, por wifi o antenas, con su error en metros. Mueve el auto sin inventar velocidad. */
+    public void aproximar(double lat, double lon, double error) {
+        double nx = (lon + 180) * Mapa.UNI, ny = (lat + 90) * Mapa.UNI, mx = (nx - gx) * kx(), my = (ny - gy) * KY, d = Math.hypot(mx, my);
+        dudosa = true;
+        gVel = 0;
+        edad = 0;
+        refT = -1;
+        if (hayPosicion && d < Math.max(15, error * .6)) return; // dentro del error: no temblar
+        if (hayPosicion && d > Math.max(40, error)) {
+            gRumbo = Math.atan2(mx, my);
+            if (!rumboFirme || d > 400) { rumbo = gRumbo; rumboFirme = true; }
+        }
+        gx = nx;
+        gy = ny;
+        if (!hayPosicion || Math.hypot((nx - x) * kx(), (ny - y) * KY) > 400) { x = nx; y = ny; actual = null; }
         hayPosicion = true;
     }
 
@@ -50,6 +74,7 @@ public final class Guia {
         if (kmh < 0) kmh = t - refT > 5 ? 0 : gVel;
         if (grados <= 0) grados = propio; // hay equipos que informan cero cuando no lo saben
         gVel = kmh < 2 ? 0 : kmh;
+        dudosa = false;
         if (grados >= 0 && kmh > 4) {
             gRumbo = Math.toRadians(grados);
             if (!rumboFirme) { rumbo = gRumbo; rumboFirme = true; }
@@ -64,7 +89,7 @@ public final class Guia {
 
     public void avanzar(double dt) {
         if (!hayPosicion) return;
-        if (simula) simular(dt);
+        if (simula) { dudosa = false; simular(dt); }
         edad += dt;
         reloj2 += dt;
         if (edad > 4 && !simula) gVel = Math.max(0, gVel - 10 * dt); // sin señal: no seguir de largo
@@ -80,9 +105,9 @@ public final class Guia {
         if (a != null) {
             px = a[0];
             py = a[1];
-            if (gVel > 4) meta = a[2];
+            if (gVel > 4 || dudosa) meta = a[2];
         }
-        double f = Math.min(1, dt * 3);
+        double f = Math.min(1, dt * (dudosa ? .9 : 3)); // las aproximadas llegan de a saltos: deslizarse
         if (gVel > 0) { x += Math.sin(gRumbo) * m / k; y += Math.cos(gRumbo) * m / KY; }
         x += (px - x) * f;
         y += (py - y) * f;

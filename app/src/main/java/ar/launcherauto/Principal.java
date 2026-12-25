@@ -199,7 +199,12 @@ public final class Principal extends Activity implements LocationListener {
     }
 
     @Override public void onLocationChanged(Location l) {
-        if (guia.simula || l.hasAccuracy() && l.getAccuracy() > 60) return;
+        if (guia.simula) return;
+        if (!Antena.delGps(l) && (!l.hasSpeed() || !l.hasAccuracy() || l.getAccuracy() > 25)) {
+            guia.aproximar(l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 100);
+            return;
+        }
+        if (l.hasAccuracy() && l.getAccuracy() > 60) return;
         guia.gps(l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() * 3.6 : -1, l.hasBearing() ? l.getBearing() : -1, l.getElapsedRealtimeNanos() / 1e9);
     }
 
@@ -241,7 +246,7 @@ Locale ar = new Locale("es", "AR");
         if (segundos++ % 300 == 2 && Radares.prendido(this)) DelTelefono.pedir(this);
         motor.hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
         boolean hay = gps.hay();
-        motor.estado = guia.simula ? "Simulación" : !permiso() ? "Falta permiso de GPS" : !gps.habilitado() ? "GPS apagado" : hay ? "GPS listo" : gps.satelites > 0 ? "Buscando GPS: " + gps.satelites + " sat." : "Buscando GPS…";
+        motor.estado = guia.simula ? "Simulación" : !permiso() ? "Falta permiso de GPS" : !gps.habilitado() ? "GPS apagado" : hay ? "GPS listo" : gps.masOMenos() ? "Ubicación aproximada" : gps.satelites > 0 ? "Buscando GPS: " + gps.satelites + " sat." : "Buscando GPS…";
         motor.colorEstado = hay && !guia.simula ? VERDE : AMBAR;
         ConnectivityManager m = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork());

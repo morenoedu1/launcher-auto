@@ -313,7 +313,7 @@ public final class Motor {
         g.ovalo(CX, y, 62, 62, mezcla(metal, 0xFFFFFFFF, .45));
         g.ovalo(CX, y + 1, 59.5f, 59.5f, mezcla(metal, 0xFF000000, .35));
         g.ovalo(CX, y, 57, 57, 0xFF0F1115);
-        g.tecno(String.valueOf(Math.round(guia.vel)), CX, y - 8, 56, 1, 0xFFFFFFFF);
+        g.tecno(guia.velocidad(), CX, y - 8, 56, 1, 0xFFFFFFFF);
         g.texto("km/h", CX, y + 30, 18, true, 1, mezcla(detalle, 0xFFFFFFFF, .35));
     }
 
@@ -816,7 +816,7 @@ public final class Motor {
 
     /** Qué luces van prendidas, según la velocidad, el rumbo y el recorrido. */
     private void luces(double dt) {
-        freno = guia.vel < (freno ? 4 : 1.5);
+        freno = !guia.dudosa && guia.vel < (freno ? 4 : 1.5);
         double d = Double.isNaN(rumboAntes) ? 0 : Math.IEEEremainder(guia.rumbo - rumboAntes, 2 * Math.PI);
         rumboAntes = guia.rumbo;
         // cuánto dobló en los últimos dos segundos: una esquina llega enseguida; una curva de ruta, no

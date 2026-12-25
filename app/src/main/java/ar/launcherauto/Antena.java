@@ -14,6 +14,15 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,6 +78,69 @@ final class Antena implements LocationListener {
         gps = c.getSystemService(LocationManager.class);
     }
 
+    // ---- mientras el GPS no da: wifi, antenas de celular y lo que sepa Google, igual que Maps ----
+    private long aprox;
+    private boolean avisada;
+    private String fuente = "";
+    private FusedLocationProviderClient google;
+    private final LocationCallback deGoogle = new LocationCallback() {
+        @Override public void onLocationResult(LocationResult r) { if (r.getLastLocation() != null) aproximar(r.getLastLocation()); }
+    };
+    private final LocationListener deRed = new LocationListener() {
+        @Override public void onLocationChanged(Location l) { aproximar(l); }
+        @Override public void onStatusChanged(String p, int s, Bundle b) { }
+        @Override public void onProviderEnabled(String p) { }
+        @Override public void onProviderDisabled(String p) { }
+    };
+
+    @SuppressLint("MissingPermission")
+    private void pedirAproximada(boolean si) {
+        try {
+            if (google != null) google.removeLocationUpdates(deGoogle);
+            gps.removeUpdates(deRed);
+            google = null;
+            fuente = "";
+            if (!si) return;
+            if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(c) != ConnectionResult.SUCCESS) { porRed(); return; }
+            fuente = "Google";
+            google = LocationServices.getFusedLocationProviderClient(c);
+            LocationRequest r = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, Math.max(1000, pedido)).setMinUpdateIntervalMillis(500).build();
+            google.requestLocationUpdates(r, deGoogle, Looper.getMainLooper()).addOnFailureListener(e -> {
+                Log.w("Antena", "Google no la da", e);
+                porRed();
+            });
+        } catch (RuntimeException e) {
+            Log.w("Antena", "sin aproximada", e);
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void porRed() {
+        fuente = "";
+        if (!gps.getAllProviders().contains(LocationManager.NETWORK_PROVIDER)) return;
+        fuente = "la red";
+        gps.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, Math.max(1000, pedido), 0, deRed, Looper.getMainLooper());
+    }
+
+    private void aproximar(Location l) {
+        if (!avisada) {
+            avisada = true;
+            Log.i("Antena", "llega la ubicación de " + fuente + ", a " + Math.round(l.getAccuracy()) + " m");
+        }
+        aprox = SystemClock.elapsedRealtime();
+        precisa = l.hasAccuracy() ? Math.round(l.getAccuracy()) : 999;
+        if (hay() || l.hasAccuracy() && l.getAccuracy() > 500) return; // el GPS manda
+        lugar = l;
+        for (LocationListener o : new ArrayList<>(oyentes.keySet())) o.onLocationChanged(l);
+    }
+
+    private int precisa;
+
+    /** No hay GPS, pero se sabe más o menos dónde está. */
+    boolean masOMenos() { return !hay() && aprox > 0 && SystemClock.elapsedRealtime() - aprox < 40000 && precisa <= 500; }
+
+    static boolean delGps(Location l) { return LocationManager.GPS_PROVIDER.equals(l.getProvider()); }
+
     boolean existe() { return gps.getAllProviders().contains(LocationManager.GPS_PROVIDER); }
     boolean habilitado() { return gps.isProviderEnabled(LocationManager.GPS_PROVIDER); }
     boolean hay() { return ultima > 0 && SystemClock.elapsedRealtime() - ultima < (pedido > 5000 ? 15000 : 5000); }
@@ -86,6 +158,7 @@ final class Antena implements LocationListener {
         if (!oyentes.isEmpty()) { pedir(); return; }
         gps.removeUpdates(this);
         gps.unregisterGnssStatusCallback(cielo);
+        pedirAproximada(false);
         h.removeCallbacks(cuidar);
         prendida = false;
         satelites = mejor = 0;
@@ -103,6 +176,7 @@ final class Antena implements LocationListener {
             // con el mismo oyente reemplaza el pedido anterior, sin cortar la búsqueda
             gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, ms, 0, this, Looper.getMainLooper());
             pedido = ms;
+            pedirAproximada(true);
             if (prendida) return;
             gps.registerGnssStatusCallback(cielo, h);
         } catch (SecurityException e) {
@@ -191,7 +265,9 @@ final class Antena implements LocationListener {
         if (!hay) s.append("\n\n").append(satelites == 0 ? "No escucha ninguno. Bajo techo es normal. Si pasa más de dos minutos al aire libre, lo más probable es la antena: que esté desenchufada, tapada o fallada."
                 : mejor < 27 || satelites < 4 ? "Escucha pocos o muy flojo. Suele ser por estar bajo techo, o por la antena tapada por algo de metal."
                 : "Escucha bien y se está ubicando. Al aire libre no debería faltar mucho.");
-        s.append("\n\nAyuda por internet: ").append(internet() ? "disponible." : "no hay internet, así que puede tardar más.");
+        s.append("\n\nUbicación por wifi y antenas: ").append(fuente.isEmpty() ? "este equipo no la tiene." : aprox == 0 ? "todavía no llegó (" + fuente + ")."
+                : "de " + fuente + ", con error de unos " + precisa + " m, hace " + tiempo((int) ((SystemClock.elapsedRealtime() - aprox) / 1000)) + ".");
+        s.append("\nAyuda por internet: ").append(internet() ? "disponible." : "no hay internet, así que puede tardar más.");
         return s.toString();
     }
 

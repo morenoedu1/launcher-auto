@@ -158,6 +158,18 @@ adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xm
 if adb shell cat /sdcard/u.xml | grep -q 'text="Radares"'; then echo "la lista no se actualizó"; exit 1; fi
 LARGO=1 toca 'Settings"'; adb exec-out screencap -p > $V/android-app-sistema.png
 adb shell cat /sdcard/u.xml > /dev/null; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 1
+# el último tema: la app de música se cierra del todo, el launcher lo recuerda, y con play la despierta
+adb install musicaprueba/build/outputs/apk/debug/musicaprueba-debug.apk
+adb shell am start-foreground-service -n ar.musicaprueba/.Toca; sleep 5
+adb exec-out screencap -p > $V/android-musica-suena.png
+adb shell am force-stop ar.musicaprueba; sleep 3
+adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcherauto/.Principal; sleep 7
+adb exec-out screencap -p > $V/android-musica-recordada.png
+adb shell input tap 152 553; sleep 6
+adb exec-out screencap -p > $V/android-musica-sigue.png
+adb logcat -d -s Musica
+adb shell dumpsys media_session | grep -A12 "ar.musicaprueba" | grep -q "state=3"
+adb shell am force-stop ar.musicaprueba; adb uninstall ar.musicaprueba
 # estilos: elegir algunos desde el menú, con el viaje andando, y medir la fluidez de cada uno
 estilo() {
   adb shell input tap $(sed -n 1p /tmp/toques); sleep 2

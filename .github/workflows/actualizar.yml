@@ -30,7 +30,7 @@ jobs:
         with:
           api-level: 29
           arch: x86_64
-          target: default
+          target: google_apis
           cores: 2
           ram-size: 2048M
           disk-size: 4096M

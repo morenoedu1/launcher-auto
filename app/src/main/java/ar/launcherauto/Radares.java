@@ -158,6 +158,7 @@ public final class Radares extends Service implements LocationListener {
 
     @Override public void onLocationChanged(Location l) {
         if (l.hasAccuracy() && l.getAccuracy() > 60) return;
+        boolean firme = Antena.delGps(l) || l.hasSpeed() && l.hasAccuracy() && l.getAccuracy() <= 40;
         long ahora = SystemClock.elapsedRealtime();
         if (l.getSpeed() > 2) movido = ahora;
         if (!Antena.enAuto(this) && lento != ahora - movido > PARADA) escuchar(!lento);
@@ -171,6 +172,7 @@ public final class Radares extends Service implements LocationListener {
             DelTelefono.pedir(this);
         }
         preparar();
+        if (!firme) return; // con una ubicación aproximada no se sabe a qué velocidad ni por dónde: avisaría mal
         String t = avisador.mover(new Punto(l.getLatitude(), l.getLongitude(), l.getSpeed(), rumbo, l.getElapsedRealtimeNanos() / 1000000));
         if (t != null) {
             Log.i("Radares", "aviso: " + t);

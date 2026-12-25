@@ -27,11 +27,14 @@ adb shell input tap $((1222 * 1024 / 1280)) $((44 * 600 / 720)); sleep 2
 # si ya la encontró solo, el botón dice "Actualizar a la versión"
 toca '(?:Buscar act|Actualizar a la)'; sleep 8; foto encontrada
 toca '(?:Actualizar|ACTUALIZAR)"'
-for i in $(seq 1 40); do sleep 3; mirar; grep -q 'com.android.packageinstaller' $V/u.xml && break; done
+for i in $(seq 1 40); do sleep 3; mirar; grep -q 'packageinstaller' $V/u.xml && break; done
 foto confirmar
 toca '(?:Install|INSTALL|Update|UPDATE)"'; sleep 15
 echo "quedó $(version)"; [ "$(version)" = "$NUEVA" ]
 adb shell am start -W -n ar.launcherauto/.Principal; sleep 8; foto final
 mirar
 if grep -q "Falta el mapa" $V/u.xml; then echo "se perdió el mapa"; exit 1; fi
+# este equipo tiene los servicios de Google: la ubicación de Maps tiene que llegar
+for i in 1 2 3 4 5 6 7 8; do adb emu geo fix -61.9688 -33.7456 90 8 5 > /dev/null; sleep 2; done
+adb logcat -d -s Antena; adb logcat -d -s Antena | grep -q "llega la ubicación de Google"
 if adb logcat -d | grep -q "Process: ar.launcherauto"; then echo "se cerró"; exit 1; fi

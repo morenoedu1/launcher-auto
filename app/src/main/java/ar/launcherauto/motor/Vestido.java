@@ -35,7 +35,7 @@ final class Vestido {
         if (!e.entero()) g.imagen(e.frente, e.fx, e.fy, e.fw, e.fh);
         int a = m.detalle;
         if (e.velR > 0 && guia.vel > .5) g.arco(CX, 360, e.velR, e.velW, 135, (float) (270 * Math.min(1, guia.vel / 140)), a);
-        g.tecno(String.valueOf(Math.round(guia.vel)), CX, e.vy, e.tam, 1, e.disco);
+        g.tecno(guia.velocidad(), CX, e.vy, e.tam, 1, e.disco);
         g.texto("km/h", CX, e.vy + e.tam * .5f + 7, 15, true, 1, Estilo.legible(Motor.mezcla(a, 0xFFFFFFFF, .15), e.discoFondo, e.disco));
 
         perilla(g, m, e, Motor.IR_X, 24, m.nav != null);

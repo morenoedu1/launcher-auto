@@ -209,7 +209,7 @@ final class Destinos {
     void guardarAca() {
         Antena g = Antena.de(a);
         Location u = g.lugar;
-        if (!g.hay() || u == null || u.hasAccuracy() && u.getAccuracy() > 60) {
+        if (!g.hay() && !g.masOMenos() || u == null || u.hasAccuracy() && u.getAccuracy() > 60) {
             new AlertDialog.Builder(a).setTitle("Todavía no sé dónde estás").setMessage("Hace falta señal de GPS para guardar el punto justo. Cuando arriba diga \"GPS listo\", probá de nuevo.").setPositiveButton("Listo", null).show();
             return;
         }

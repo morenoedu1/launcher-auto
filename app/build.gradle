@@ -46,3 +46,8 @@ android {
         checkReleaseBuilds false
     }
 }
+
+dependencies {
+    // la misma ubicación que usa Google Maps, para cuando el GPS solo no alcanza
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
+}
