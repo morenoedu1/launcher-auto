@@ -101,11 +101,11 @@ jobs:
       - name: Armar el instalador
         run: |
           mkdir -p salida
-          gradle --no-daemon assembleRelease :musicaprueba:assembleDebug
+          gradle --no-daemon :app:assembleRelease :musicaprueba:assembleDebug
           for d in telefono estereo; do cp app/build/outputs/apk/$d/release/app-$d-release.apk salida/launcher-$d.apk; done
           # la misma versión sin el mapa, para actualizar sin volver a bajarlo
           mv app/src/main/assets/calles.bin /tmp/
-          gradle --no-daemon assembleRelease
+          gradle --no-daemon :app:assembleRelease
           for d in telefono estereo; do cp app/build/outputs/apk/$d/release/app-$d-release.apk salida/launcher-$d-sin-mapa.apk; done
           mv /tmp/calles.bin app/src/main/assets/
           ls -l salida
