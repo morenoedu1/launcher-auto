@@ -356,10 +356,11 @@ Locale ar = new Locale("es", "AR");
 
     private void destino() {
         if (navegacion.nav == null) { pedirDestino(); return; }
-        mostrar(new AlertDialog.Builder(this).setTitle("Vas a " + navegacion.nav.ruta.destino).setItems(new String[]{"Terminar el recorrido", "Volumen de las indicaciones", "Elegir otro destino"}, (d, w) -> {
+        mostrar(new AlertDialog.Builder(this).setTitle("Vas a " + navegacion.nav.ruta.destino).setItems(new String[]{"Terminar el recorrido", "Volumen de las indicaciones", "Elegir otro destino", "Guardar donde estoy ahora"}, (d, w) -> {
             if (w == 0) terminarCamino();
             else if (w == 1) volumen();
-            else pedirDestino();
+            else if (w == 2) pedirDestino();
+            else new Destinos(this, navegacion, datos, guia.x, guia.y, null).guardarAca();
         }));
     }
 
@@ -370,6 +371,10 @@ Locale ar = new Locale("es", "AR");
     }
 
     private void calcular(Buscador.Lugar l) {
+        if (Math.hypot((l.x - guia.x) * guia.kx(), (l.y - guia.y) * Guia.KY) < 40) {
+            Toast.makeText(this, "Ya estás ahí: " + l.nombre, Toast.LENGTH_LONG).show();
+            return;
+        }
         motor.aviso = "Buscando el camino…";
         navegacion.calcular(guia.x, guia.y, guia.vel > 5 ? guia.rumbo : Double.NaN, l.x, l.y, l.nombre, r -> {
             motor.aviso = null;

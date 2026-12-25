@@ -20,6 +20,8 @@ import java.util.regex.Pattern;
 public final class Buscador {
     public static final class Lugar {
         public String nombre, detalle;
+        /** Para la lista de destinos: qué clase de renglón es. */
+        public String tipo = "";
         public double x, y;
         double puntaje;
     }

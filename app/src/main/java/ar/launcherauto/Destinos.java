@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.graphics.drawable.Drawable;
+import android.location.Location;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -31,8 +32,12 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import ar.launcherauto.motor.Buscador;
+import ar.launcherauto.motor.Guia;
+import ar.launcherauto.motor.Mapa;
+import ar.launcherauto.motor.Motor;
 
 /** La pantalla para elegir a dónde ir: guardados, recientes y búsqueda. */
 final class Destinos {
@@ -52,6 +57,8 @@ final class Destinos {
         @Override public int getCount() { return lista.size(); }
         @Override public Object getItem(int i) { return lista.get(i); }
         @Override public long getItemId(int i) { return i; }
+        @Override public boolean areAllItemsEnabled() { return false; }
+        @Override public boolean isEnabled(int i) { return !lista.get(i).tipo.equals("titulo"); }
         @Override public View getView(int i, View v, ViewGroup p) {
             float q = a.getResources().getDisplayMetrics().density;
             TextView t = (TextView) v;
@@ -71,7 +78,15 @@ final class Destinos {
                 s.setSpan(new ForegroundColorSpan(0xFFBDB8AC), l.nombre.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             t.setText(s);
-            Drawable ic = new Contorno(l.detalle.equals("Guardado") ? 3 : l.detalle.equals("Reciente") ? 10 : 24);
+            boolean titulo = l.tipo.equals("titulo");
+            t.setTextSize(titulo ? 15 : 20);
+            t.setTextColor(titulo ? 0xFFFFB02E : 0xFFFFF7E6);
+            t.setMinHeight((int) ((titulo ? 38 : 64) * q));
+            if (titulo) {
+                t.setCompoundDrawables(null, null, null, null);
+                return t;
+            }
+            Drawable ic = new Contorno(l.tipo.equals("aca") ? 3 : l.tipo.equals("guardado") ? icono(l.nombre) : l.tipo.equals("reciente") ? 10 : 24);
             ic.setBounds(0, 0, (int) (30 * q), (int) (30 * q));
             t.setCompoundDrawables(ic, null, null, null);
             return t;
@@ -110,11 +125,13 @@ final class Destinos {
         l.setAdapter(filas);
         v.addView(l, new LinearLayout.LayoutParams(-1, 0, 1));
         l.setOnItemClickListener((p, w, i, id) -> {
+            Buscador.Lugar z = lista.get(i);
+            if (z.tipo.equals("aca")) { guardarAca(); return; }
             d.dismiss();
-            elegido.ir(lista.get(i));
+            elegido.ir(z);
         });
         l.setOnItemLongClickListener((p, w, i, id) -> {
-            menu(lista.get(i));
+            if (!lista.get(i).tipo.equals("aca")) menu(lista.get(i));
             return true;
         });
         Runnable busca = () -> buscar(e.getText().toString().trim());
@@ -151,18 +168,89 @@ final class Destinos {
         if (s.length() < 2) { guardados(); return; }
         buscados = true;
         if (lista.isEmpty()) nada.setText("Buscando…");
-        n.buscar(s, x, y, (l, fallo) -> poner(l, fallo ? "No se pudo buscar en el mapa" : s.matches("(?i).* (y|esquina) .*") ? "No encontré esa esquina. Puede que esas calles no se crucen, o que falte la ciudad: \"Moreno y Mitre, Rosario\"."
-                : "No encontré nada. Probá con una esquina: \"Moreno y Mitre\", o agregá la ciudad: \"Moreno, Rosario\"."));
+        n.buscar(s, x, y, (r, fallo) -> {
+            // primero los guardados que se llaman así
+            List<Buscador.Lugar> l = new ArrayList<>();
+            for (Buscador.Lugar g : leer("guardados", "guardado")) if (g.nombre.toLowerCase(Locale.ROOT).contains(s.toLowerCase(Locale.ROOT))) l.add(g);
+            l.addAll(r);
+            poner(l, fallo ? "No se pudo buscar en el mapa" : s.matches("(?i).* (y|esquina) .*") ? "No encontré esa esquina. Puede que esas calles no se crucen, o que falte la ciudad: \"Moreno y Mitre, Rosario\"."
+                : "No encontré nada. Probá con una esquina: \"Moreno y Mitre\", o agregá la ciudad: \"Moreno, Rosario\".");
+        });
     }
 
     private void guardados() {
         buscados = false;
-        List<Buscador.Lugar> l = leer("guardados", "Guardado");
-        l.addAll(leer("recientes", "Reciente"));
-        poner(l, "Escribí una ciudad, una esquina como \"Moreno y Mitre\", o un lugar. Dejando apretado un resultado, lo guardás con nombre: casa, trabajo, o el que quieras.");
+        List<Buscador.Lugar> l = new ArrayList<>(), g = leer("guardados", "guardado"), r = leer("recientes", "reciente");
+        l.add(renglon("aca", "Guardar donde estoy ahora", "Como casa, trabajo o el nombre que quieras"));
+        l.add(renglon("titulo", g.isEmpty() ? "LUGARES GUARDADOS: todavía ninguno" : "LUGARES GUARDADOS", ""));
+        l.addAll(g);
+        if (!r.isEmpty()) l.add(renglon("titulo", "RECIENTES", ""));
+        l.addAll(r);
+        if (!g.isEmpty() || !r.isEmpty()) l.add(renglon("titulo", "Dejá apretado un lugar para guardarlo, cambiarle el nombre o borrarlo", ""));
+        poner(l, "");
     }
 
-    private List<Buscador.Lugar> leer(String clave, String detalle) {
+    private static Buscador.Lugar renglon(String tipo, String nombre, String detalle) {
+        Buscador.Lugar l = new Buscador.Lugar();
+        l.tipo = tipo;
+        l.nombre = nombre;
+        l.detalle = detalle;
+        return l;
+    }
+
+    private static int icono(String nombre) {
+        String s = nombre.toLowerCase(Locale.ROOT);
+        return s.contains("casa") ? 29 : s.contains("trabajo") || s.contains("oficina") ? 30 : s.contains("taller") ? 28 : 3;
+    }
+
+    private static final String[] USUALES = {"Casa", "Trabajo", "Taller"};
+
+    /** Guarda el punto donde está el auto, según el GPS de verdad y no el mapa. */
+    void guardarAca() {
+        Antena g = Antena.de(a);
+        Location u = g.lugar;
+        if (!g.hay() || u == null || u.hasAccuracy() && u.getAccuracy() > 60) {
+            new AlertDialog.Builder(a).setTitle("Todavía no sé dónde estás").setMessage("Hace falta señal de GPS para guardar el punto justo. Cuando arriba diga \"GPS listo\", probá de nuevo.").setPositiveButton("Listo", null).show();
+            return;
+        }
+        Buscador.Lugar p = renglon("", "", "");
+        p.x = (u.getLongitude() + 180) * Mapa.UNI;
+        p.y = (u.getLatitude() + 90) * Mapa.UNI;
+        String[] o = new String[USUALES.length + 1];
+        System.arraycopy(USUALES, 0, o, 0, USUALES.length);
+        o[USUALES.length] = "Otro nombre…";
+        new AlertDialog.Builder(a).setTitle("Guardar este punto como" + (u.hasAccuracy() ? " (precisión: " + Math.round(u.getAccuracy()) + " m)" : "")).setItems(o, (x, i) -> {
+            if (i < USUALES.length) guardar(p, USUALES[i]);
+            else nombrar(p);
+        }).setNegativeButton("Cancelar", null).show();
+    }
+
+    /** Si ya hay otro con ese nombre, pregunta antes de cambiarlo de lugar. */
+    private void guardar(Buscador.Lugar p, String nombre) {
+        for (Buscador.Lugar g : leer("guardados", "")) if (g.nombre.equalsIgnoreCase(nombre) && !mismo(g, p)) {
+            new AlertDialog.Builder(a).setTitle("Ya tenés guardado \"" + g.nombre + "\"").setMessage("¿Lo cambio a este punto?").setNegativeButton("No", null)
+                    .setPositiveButton("Sí, cambiarlo", (x, w) -> anotar(p, nombre)).show();
+            return;
+        }
+        anotar(p, nombre);
+    }
+
+    private void anotar(Buscador.Lugar p, String nombre) {
+        Buscador.Lugar q = renglon("", nombre, "");
+        q.x = p.x;
+        q.y = p.y;
+        List<Buscador.Lugar> l = leer("guardados", ""), r = leer("recientes", "");
+        l.removeIf(z -> mismo(z, p) || z.nombre.equalsIgnoreCase(nombre));
+        r.removeIf(z -> mismo(z, p));
+        if (nombre.equalsIgnoreCase("casa")) l.add(0, q);
+        else l.add(q);
+        escribir("guardados", l);
+        escribir("recientes", r);
+        Toast.makeText(a, nombre + " quedó guardado", Toast.LENGTH_SHORT).show();
+        if (d != null && !buscados) guardados();
+    }
+
+    private List<Buscador.Lugar> leer(String clave, String tipo) {
         List<Buscador.Lugar> l = new ArrayList<>();
         try {
             JSONArray j = new JSONArray(datos.getString(clave, "[]"));
@@ -172,7 +260,8 @@ final class Destinos {
                 p.nombre = o.getString("nombre");
                 p.x = o.getDouble("x");
                 p.y = o.getDouble("y");
-                p.detalle = detalle;
+                p.tipo = tipo;
+                p.detalle = "A " + Motor.distancia(Math.hypot((p.x - x) * 111320 / Mapa.UNI * Math.cos(Math.toRadians(y / Mapa.UNI - 90)), (p.y - y) * Guia.KY));
                 l.add(p);
             }
         } catch (JSONException e) {
@@ -203,15 +292,16 @@ final class Destinos {
     }
 
     private void menu(Buscador.Lugar p) {
-        boolean g = !buscados && p.detalle.equals("Guardado");
-        String[] o = g ? new String[]{"Cambiar el nombre", "Borrar"} : buscados ? new String[]{"Guardar con un nombre"} : new String[]{"Guardar con un nombre", "Borrar"};
+        boolean g = p.tipo.equals("guardado");
+        String[] o = g ? new String[]{"Cambiar el nombre", "Borrar"} : !p.tipo.equals("reciente") ? new String[]{"Guardar con un nombre"} : new String[]{"Guardar con un nombre", "Borrar"};
         new AlertDialog.Builder(a).setTitle(p.nombre).setItems(o, (x, i) -> {
             if (i == 1) {
                 String k = g ? "guardados" : "recientes";
                 List<Buscador.Lugar> l = leer(k, "");
                 l.removeIf(z -> mismo(z, p));
                 escribir(k, l);
-                guardados();
+                if (!buscados) guardados();
+                else if (g) { lista.remove(p); filas.notifyDataSetChanged(); }
             } else nombrar(p);
         }).show();
     }
@@ -225,18 +315,7 @@ final class Destinos {
         new AlertDialog.Builder(a).setTitle("Nombre del lugar").setView(e).setNegativeButton("Cancelar", null).setPositiveButton("Guardar", (x, w) -> {
             String s = e.getText().toString().trim();
             if (s.isEmpty()) return;
-            Buscador.Lugar q = new Buscador.Lugar();
-            q.nombre = s;
-            q.x = p.x;
-            q.y = p.y;
-            List<Buscador.Lugar> l = leer("guardados", ""), r = leer("recientes", "");
-            l.removeIf(z -> mismo(z, p));
-            r.removeIf(z -> mismo(z, p));
-            l.add(q);
-            escribir("guardados", l);
-            escribir("recientes", r);
-            Toast.makeText(a, s + " quedó guardado", Toast.LENGTH_SHORT).show();
-            if (!buscados) guardados();
+            guardar(p, s);
         }).show();
     }
 }

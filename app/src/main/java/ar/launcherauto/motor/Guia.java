@@ -4,7 +4,7 @@ import java.util.List;
 
 /** Sigue la posición del auto: la suaviza entre lecturas del GPS y la apoya en la calle. */
 public final class Guia {
-    static final double KY = 110574 / Mapa.UNI;
+    public static final double KY = 110574 / Mapa.UNI;
     private final Mapa mapa;
     public double x, y;          // posición que se muestra
     public double rumbo;         // radianes, 0 = norte, horario

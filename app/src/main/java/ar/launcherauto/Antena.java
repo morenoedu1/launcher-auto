@@ -43,6 +43,8 @@ final class Antena implements LocationListener {
     private boolean prendida, conAyuda;
     /** Satélites que se escuchan ahora y la señal del mejor. */
     int satelites, mejor;
+    /** La última lectura. */
+    Location lugar;
     private long ultima, desde, tic, escuchados, ayuda;
     /** Segundos que tardaron las últimas búsquedas, la más nueva primero. */
     final List<Integer> tardo = new ArrayList<>();
@@ -170,6 +172,7 @@ final class Antena implements LocationListener {
             Log.i("Antena", "señal a los " + s + " s, con " + satelites + " satélites");
         }
         ultima = t;
+        lugar = l;
         for (LocationListener o : new ArrayList<>(oyentes.keySet())) o.onLocationChanged(l);
     }
 

@@ -524,7 +524,7 @@ public final class Motor {
         g.ovalo(x, y, 2.6f, 2.6f, 0xFF14171B);
     }
 
-    static String distancia(double m) {
+    public static String distancia(double m) {
         return m < 1000 ? (m < 100 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10) + " m" : String.format(java.util.Locale.GERMANY, "%.1f km", m / 1000);
     }
 

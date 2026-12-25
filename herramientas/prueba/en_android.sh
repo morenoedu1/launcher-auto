@@ -109,7 +109,13 @@ adb shell uiautomator dump /sdcard/u.xml > /dev/null || true; adb shell cat /sdc
 adb shell input keyevent 4; sleep 1
 # un viaje, simulado
 adb shell input tap $(sed -n 5p /tmp/toques); sleep 3
-sleep 5; adb shell input tap 512 140; sleep 1; adb shell input text rosario; sleep 8
+sleep 5
+# guardar dónde está el auto como Casa
+adb emu geo fix -61.9777 -33.7121 90 8 0 > /dev/null; sleep 1
+toca 'Guardar donde'; adb exec-out screencap -p > $V/android-guardar.png
+toca 'Casa'; sleep 1; adb exec-out screencap -p > $V/android-guardados.png
+adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml | grep -q 'text="Casa&#10;A '
+adb shell input tap 512 140; sleep 1; adb shell input text rosario; sleep 8
 adb exec-out screencap -p > $V/android-destinos.png
 adb logcat -d -s Destino
 toca 'Rosario&'; sleep 8
