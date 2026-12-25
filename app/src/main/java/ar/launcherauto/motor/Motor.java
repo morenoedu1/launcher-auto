@@ -50,7 +50,7 @@ public final class Motor {
         BOTON[6][1] = 44;
     }
 
-    public int auto = 0xFF1C3F7C, detalle = 0xFFF5A623, costura = 0xFFF5A623, cuero = 0xFF24262A, metal = 0xFFA9AFB6;
+    public int auto = 0xFF17335F, detalle = 0xFFF5A623, costura = 0xFFF5A623, cuero = 0xFF24262A, metal = 0xFFA9AFB6;
     /** Mapa oscuro y tablero más tenue. El paso de uno a otro es gradual en el mapa. */
     public boolean deNoche;
     private double noche = -1;
@@ -807,28 +807,45 @@ public final class Motor {
     private static float n(String[] t, int i) { return Float.parseFloat(t[i]); }
 
     private void dibujarAuto(Lienzo g) {
-        int claro = mezcla(auto, 0xFFFFFFFF, .42), oscuro = mezcla(auto, 0xFF000000, .42);
-        float w = (float) Math.max(84, Math.min(124, 124 - (alto - 340) * .06)), e = w / 200;
+        int claro = mezcla(auto, 0xFFFFFFFF, .34), brillo = mezcla(auto, 0xFFFFFFFF, .6), oscuro = mezcla(auto, 0xFF000000, .5), junta = mezcla(auto, 0xFF000000, .68);
+        float w = (float) Math.max(88, Math.min(128, 128 - (alto - 340) * .06)), e = w / 200;
         g.guardar(CX - w / 2, AUTO_Y - w * .6f, e);
-        g.ovalo(100, 184, 100, 24, 0x990B0D10);
-        g.caja(19, 148, 32, 50, 9, 0xFF0B0D10);
-        g.caja(149, 148, 32, 50, 9, 0xFF0B0D10);
-        trazo(g, "M 50 20 Q 100 4 150 20 L 160 56 L 40 56 Z"); g.pintar(auto);
-        trazo(g, "M 54 30 Q 100 18 146 30 L 152 46 L 48 46 Z"); g.pintar(0xFF141B21);
-        trazo(g, "M 44 47 L 33 104 L 20 126 L 28 74 Z M 156 47 L 167 104 L 180 126 L 172 74 Z"); g.pintar(0xFF141B21);
-        trazo(g, "M 45 47 Q 100 37 155 47 L 166 102 Q 100 92 34 102 Z"); g.pintar(claro, auto, 36, 104);
-        trazo(g, "M 33 102 Q 100 91 167 102 L 169 109 Q 100 99 31 109 Z"); g.pintar(oscuro);
-        trazo(g, "M 33 109 Q 100 99 167 109 L 174 136 Q 100 129 26 136 Z"); g.pintar(0xFF1A242B);
-        trazo(g, "M 46 111 Q 76 105 98 105 L 84 131 Q 56 132 36 134 Z"); g.pintar(0xFF3A4C57);
-        trazo(g, "M 20 126 L 25 136 Q 100 128 175 136 L 180 126 Q 191 138 191 154 L 187 186 Q 185 195 173 195 L 27 195 Q 15 195 13 186 L 9 154 Q 9 138 20 126 Z");
-        g.pintar(claro, oscuro, 122, 190);
-        trazo(g, "M 14 143 Q 100 135 186 143 L 187 158 Q 100 151 13 158 Z"); g.pintar(0xFF0F1317);
-        trazo(g, "M 15 144 L 58 140.5 L 53 153 L 14 157 Z M 185 144 L 142 140.5 L 147 153 L 186 157 Z"); g.pintar(0xFFF0392D);
-        trazo(g, "M 19 147 L 50 144 L 49 147 L 19 150 Z M 181 147 L 150 144 L 151 147 L 181 150 Z"); g.pintar(0xFFFFB3AA);
-        g.caja(75, 160, 50, 14, 3, 0xFF0F1317);
-        g.caja(79, 163, 42, 8, 2, 0xFFF3F6F7);
-        trazo(g, "M 15 177 L 185 177 L 184 187 Q 182 195 173 195 L 27 195 Q 18 195 16 187 Z"); g.pintar(0xFF14181C);
-        trazo(g, "M 10 82 Q 2 80 4 90 L 8 97 L 28 95 L 31 86 Z M 190 82 Q 198 80 196 90 L 192 97 L 172 95 L 169 86 Z"); g.pintar(claro, auto, 78, 100);
+        g.ovalo(100, 188, 104, 22, 0x990B0D10);
+        g.caja(17, 150, 33, 53, 9, 0xFF0B0D10);
+        g.caja(150, 150, 33, 53, 9, 0xFF0B0D10);
+        // espejos
+        trazo(g, "M 33 70 Q 17 64 15 73 Q 14 82 20 84 L 31 82 Z M 167 70 Q 183 64 185 73 Q 186 82 180 84 L 169 82 Z"); g.pintar(claro, oscuro, 66, 84);
+        // carrocería: techo redondo y caderas anchas
+        trazo(g, "M 48 26 Q 100 13 152 26 Q 164 48 173 92 Q 188 104 191 132 Q 193 162 187 184 Q 184 197 169 198 L 31 198 Q 16 197 13 184 Q 7 162 9 132 Q 12 104 27 92 Q 36 48 48 26 Z"); g.pintar(auto, oscuro, 60, 196);
+        trazo(g, "M 48 26 Q 100 13 152 26 L 158 44 Q 100 32 42 44 Z"); g.pintar(claro, auto, 14, 44);
+        // vidrios de los costados
+        trazo(g, "M 40 46 Q 33 68 28 92 L 34 91 Q 38 68 44 50 Z M 160 46 Q 167 68 172 92 L 166 91 Q 162 68 156 50 Z"); g.pintar(0xFF10161B);
+        // luneta grande y curva
+        trazo(g, "M 42 54 Q 100 42 158 54 Q 164 74 167 93 Q 158 103 140 107 Q 100 113 60 107 Q 42 103 33 93 Q 36 74 42 54 Z"); g.pintar(0xFF0D1216, 0xFF25323B, 48, 110);
+        trazo(g, "M 52 58 Q 74 52 92 51 L 74 105 Q 54 103 42 94 Q 45 76 52 58 Z"); g.pintar(0x4DA9C4D6);
+        g.raya(100, 107, 134, 99, 2.6f, 0xFF050708);
+        // alerón con la tercera luz de freno
+        trazo(g, "M 40 41 Q 100 28 160 41 L 165 55 Q 100 41 35 55 Z"); g.pintar(brillo, auto, 32, 52);
+        trazo(g, "M 35 55 Q 100 41 165 55 L 164 58 Q 100 45 36 58 Z"); g.pintar(junta);
+        trazo(g, "M 82 41.5 Q 100 39.5 118 41.5 L 118 45 Q 100 43 82 45 Z"); g.pintar(0xFFE8362C);
+        // hombros
+        trazo(g, "M 28 93 Q 60 116 100 116 Q 140 116 172 93 L 174 96 Q 142 119.5 100 119.5 Q 58 119.5 26 96 Z"); g.pintar(claro);
+        // portón
+        trazo(g, "M 63 128 Q 64 146 56 153 Q 100 160 144 153 Q 136 146 137 128 L 139 128 Q 139 145 147 154 Q 100 162.5 53 154 Q 61 145 61 128 Z"); g.pintar(junta);
+        g.ovalo(100, 130, 4.2f, 5, 0xFFC9D0D6);
+        // faros: nacen en punta hacia el portón y se abren hacia el costado
+        for (int i = 0; i < 2; i++) {
+            trazo(g, i == 0 ? "M 24 99 Q 47 108 72 128 Q 46 139 11 137 Q 10 114 24 99 Z" : "M 176 99 Q 153 108 128 128 Q 154 139 189 137 Q 190 114 176 99 Z"); g.pintar(0xFFFF4A3C, 0xFFB3160F, 100, 138);
+            trazo(g, i == 0 ? "M 23 108 Q 42 114 60 126 Q 42 119 21 113 Z M 19 118 Q 38 121 55 128 Q 37 126 18 123 Z" : "M 177 108 Q 158 114 140 126 Q 158 119 179 113 Z M 181 118 Q 162 121 145 128 Q 163 126 182 123 Z"); g.pintar(0xFFFFB7AE);
+            trazo(g, i == 0 ? "M 13 131 Q 40 133 60 129.5 Q 40 137 12 136 Z" : "M 187 131 Q 160 133 140 129.5 Q 160 137 188 136 Z"); g.pintar(0xFFFFE3DC);
+        }
+        // paragolpes
+        trazo(g, "M 10 146 Q 30 156 56 159 Q 100 165 144 159 Q 170 156 190 146 L 190 148.5 Q 170 158.5 144 161.5 Q 100 167.5 56 161.5 Q 30 158.5 10 148.5 Z"); g.pintar(claro);
+        g.caja(73, 169, 54, 15, 3, 0xFF0B0E11);
+        g.caja(77, 171.5f, 46, 10, 2, 0xFFEFF2F3);
+        trazo(g, "M 38 187 Q 100 181 162 187 Q 160 197 152 198 L 48 198 Q 40 197 38 187 Z"); g.pintar(0xFF101418);
+        g.caja(20, 176, 17, 5, 2, 0xFFD5281F);
+        g.caja(163, 176, 17, 5, 2, 0xFFD5281F);
         g.volver();
     }
 }

@@ -60,7 +60,7 @@ import ar.launcherauto.motor.Sol;
 
 public final class Principal extends Activity implements LocationListener {
     private static final String[] AUTOS = {"Azul oscuro", "Celeste", "Blanco", "Gris plata", "Negro", "Rojo", "Verde", "Naranja"};
-    private static final int[] AUTO = {0xFF1C3F7C, 0xFF4F9BD9, 0xFFDFE4E8, 0xFF8D979F, 0xFF23272C, 0xFFB3231F, 0xFF1F6B4A, 0xFFD9661F};
+    private static final int[] AUTO = {0xFF17335F, 0xFF4F9BD9, 0xFFDFE4E8, 0xFF8D979F, 0xFF23272C, 0xFFB3231F, 0xFF1F6B4A, 0xFFD9661F};
     private static final String[] TONOS = {"Miel", "Azul", "Turquesa", "Verde", "Rojo", "Violeta", "Rosa", "Plata"};
     private static final int[] TONO = {0xFFF5A623, 0xFF4DA3FF, 0xFF2EC9C0, 0xFF57CF6B, 0xFFFF6257, 0xFFA98BFF, 0xFFFF7FB8, 0xFFC3CCD4};
     private static final String[] CUEROS = {"Negro", "Bordó", "Marrón", "Azul noche", "Gris", "Suela", "Verde inglés", "Crema"};
