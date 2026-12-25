@@ -216,7 +216,8 @@ public final class Principal extends Activity implements LocationListener {
         musica.leer(motor, pantalla.pintor);
         motor.radares = Radares.prendido(this);
         int modo = indice("dianoche", 3, 0);
-        boolean noche = modo == 2 || modo == 0 && Sol.deNoche(guia.y / Mapa.UNI - 90, guia.x / Mapa.UNI - 180, System.currentTimeMillis());
+        motor.esNoche = Sol.deNoche(guia.y / Mapa.UNI - 90, guia.x / Mapa.UNI - 180, System.currentTimeMillis());
+        boolean noche = modo == 2 || modo == 0 && motor.esNoche;
         if (noche != motor.deNoche) {
             motor.deNoche = noche;
             aplicarAjustes();

@@ -104,6 +104,24 @@ final class Pintor implements Lienzo {
         c.drawOval(q, relleno(color));
     }
 
+    // degradados de una unidad, uno por color: se estiran al dibujar
+    private final java.util.HashMap<Integer, android.graphics.Shader> luces = new java.util.HashMap<>();
+
+    @Override public void brillo(float cx, float cy, float rx, float ry, int color) {
+        android.graphics.Shader s = luces.get(color);
+        if (s == null) {
+            int f = color >>> 24, base = color & 0xFFFFFF;
+            luces.put(color, s = new android.graphics.RadialGradient(0, 0, 100, new int[]{color, f * 11 / 20 << 24 | base, f * 3 / 20 << 24 | base, base}, new float[]{0, .4f, .75f, 1}, android.graphics.Shader.TileMode.CLAMP));
+        }
+        relleno(0xFF000000).setShader(s);
+        c.save();
+        c.translate(cx, cy);
+        c.scale(rx / 100, ry / 100);
+        c.drawCircle(0, 0, 100, p);
+        c.restore();
+        p.setShader(null);
+    }
+
     @Override public void caja(float x, float y, float w, float h, float r, int color) {
         q.set(x, y, x + w, y + h);
         c.drawRoundRect(q, r, r, relleno(color));

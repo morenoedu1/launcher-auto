@@ -250,6 +250,7 @@ public final class Motor {
 
         if (!entero) g.recortarCirculo(CX, CY, rx);
         dibujarMapa(g, dt);
+        luces(dt);
         dibujarAuto(g);
         if (rx == R) for (int i = 0; i < 5; i++) g.arco(CX, CY, R - 2 - i * 3, 5, 0, 360, (40 - i * 8) << 24);
         if (!entero) g.volver();
@@ -806,46 +807,121 @@ public final class Motor {
 
     private static float n(String[] t, int i) { return Float.parseFloat(t[i]); }
 
-    private void dibujarAuto(Lienzo g) {
-        int claro = mezcla(auto, 0xFFFFFFFF, .34), brillo = mezcla(auto, 0xFFFFFFFF, .6), oscuro = mezcla(auto, 0xFF000000, .5), junta = mezcla(auto, 0xFF000000, .68);
-        float w = (float) Math.max(88, Math.min(128, 128 - (alto - 340) * .06)), e = w / 200;
-        g.guardar(CX - w / 2, AUTO_Y - w * .6f, e);
-        g.ovalo(100, 188, 104, 22, 0x990B0D10);
-        g.caja(17, 150, 33, 53, 9, 0xFF0B0D10);
-        g.caja(150, 150, 33, 53, 9, 0xFF0B0D10);
-        // espejos
-        trazo(g, "M 33 70 Q 17 64 15 73 Q 14 82 20 84 L 31 82 Z M 167 70 Q 183 64 185 73 Q 186 82 180 84 L 169 82 Z"); g.pintar(claro, oscuro, 66, 84);
-        // carrocería: techo redondo y caderas anchas
-        trazo(g, "M 48 26 Q 100 13 152 26 Q 164 48 173 92 Q 188 104 191 132 Q 193 162 187 184 Q 184 197 169 198 L 31 198 Q 16 197 13 184 Q 7 162 9 132 Q 12 104 27 92 Q 36 48 48 26 Z"); g.pintar(auto, oscuro, 60, 196);
-        trazo(g, "M 48 26 Q 100 13 152 26 L 158 44 Q 100 32 42 44 Z"); g.pintar(claro, auto, 14, 44);
-        // vidrios de los costados
-        trazo(g, "M 40 46 Q 33 68 28 92 L 34 91 Q 38 68 44 50 Z M 160 46 Q 167 68 172 92 L 166 91 Q 162 68 156 50 Z"); g.pintar(0xFF10161B);
-        // luneta grande y curva
-        trazo(g, "M 42 54 Q 100 42 158 54 Q 164 74 167 93 Q 158 103 140 107 Q 100 113 60 107 Q 42 103 33 93 Q 36 74 42 54 Z"); g.pintar(0xFF0D1216, 0xFF25323B, 48, 110);
-        trazo(g, "M 52 58 Q 74 52 92 51 L 74 105 Q 54 103 42 94 Q 45 76 52 58 Z"); g.pintar(0x4DA9C4D6);
-        g.raya(100, 107, 134, 99, 2.6f, 0xFF050708);
-        // alerón con la tercera luz de freno
-        trazo(g, "M 40 41 Q 100 28 160 41 L 165 55 Q 100 41 35 55 Z"); g.pintar(brillo, auto, 32, 52);
-        trazo(g, "M 35 55 Q 100 41 165 55 L 164 58 Q 100 45 36 58 Z"); g.pintar(junta);
-        trazo(g, "M 82 41.5 Q 100 39.5 118 41.5 L 118 45 Q 100 43 82 45 Z"); g.pintar(0xFFE8362C);
-        // hombros
-        trazo(g, "M 28 93 Q 60 116 100 116 Q 140 116 172 93 L 174 96 Q 142 119.5 100 119.5 Q 58 119.5 26 96 Z"); g.pintar(claro);
-        // portón
-        trazo(g, "M 63 128 Q 64 146 56 153 Q 100 160 144 153 Q 136 146 137 128 L 139 128 Q 139 145 147 154 Q 100 162.5 53 154 Q 61 145 61 128 Z"); g.pintar(junta);
-        g.ovalo(100, 130, 4.2f, 5, 0xFFC9D0D6);
-        // faros: nacen en punta hacia el portón y se abren hacia el costado
-        for (int i = 0; i < 2; i++) {
-            trazo(g, i == 0 ? "M 24 99 Q 47 108 72 128 Q 46 139 11 137 Q 10 114 24 99 Z" : "M 176 99 Q 153 108 128 128 Q 154 139 189 137 Q 190 114 176 99 Z"); g.pintar(0xFFFF4A3C, 0xFFB3160F, 100, 138);
-            trazo(g, i == 0 ? "M 23 108 Q 42 114 60 126 Q 42 119 21 113 Z M 19 118 Q 38 121 55 128 Q 37 126 18 123 Z" : "M 177 108 Q 158 114 140 126 Q 158 119 179 113 Z M 181 118 Q 162 121 145 128 Q 163 126 182 123 Z"); g.pintar(0xFFFFB7AE);
-            trazo(g, i == 0 ? "M 13 131 Q 40 133 60 129.5 Q 40 137 12 136 Z" : "M 187 131 Q 160 133 140 129.5 Q 160 137 188 136 Z"); g.pintar(0xFFFFE3DC);
+    /** Si afuera es de noche de verdad, más allá de cómo se vea el mapa. */
+    public boolean esNoche;
+    private boolean freno = true;
+    /** Luz de giro: -1 izquierda, 1 derecha, 0 ninguna. */
+    private int giro;
+    private double doblando, rumboAntes = Double.NaN, parpadeo;
+
+    /** Qué luces van prendidas, según la velocidad, el rumbo y el recorrido. */
+    private void luces(double dt) {
+        freno = guia.vel < (freno ? 4 : 1.5);
+        double d = Double.isNaN(rumboAntes) ? 0 : Math.IEEEremainder(guia.rumbo - rumboAntes, 2 * Math.PI);
+        rumboAntes = guia.rumbo;
+        // cuánto dobló en los últimos dos segundos: una esquina llega enseguida; una curva de ruta, no
+        doblando = (doblando + (Math.abs(d) > .6 ? 0 : d)) * Math.exp(-dt / 2);
+        int antes = giro;
+        double g = Math.toDegrees(doblando);
+        if (Math.abs(g) > 24) giro = g > 0 ? 1 : -1;
+        else if (Math.abs(g) < 9) giro = 0;
+        Navegador n = nav;
+        if (n != null && !n.perdido && !n.llego) {
+            // con un recorrido se sabe de antes
+            Ruta.Maniobra m = n.proxima();
+            double falta = m.s - n.s;
+            if (falta > -5 && falta < 60 && (m.tipo == Ruta.DERECHA || m.tipo == Ruta.IZQUIERDA)) giro = m.tipo == Ruta.DERECHA ? 1 : -1;
         }
-        // paragolpes
-        trazo(g, "M 10 146 Q 30 156 56 159 Q 100 165 144 159 Q 170 156 190 146 L 190 148.5 Q 170 158.5 144 161.5 Q 100 167.5 56 161.5 Q 30 158.5 10 148.5 Z"); g.pintar(claro);
-        g.caja(73, 169, 54, 15, 3, 0xFF0B0E11);
-        g.caja(77, 171.5f, 46, 10, 2, 0xFFEFF2F3);
-        trazo(g, "M 38 187 Q 100 181 162 187 Q 160 197 152 198 L 48 198 Q 40 197 38 187 Z"); g.pintar(0xFF101418);
-        g.caja(20, 176, 17, 5, 2, 0xFFD5281F);
-        g.caja(163, 176, 17, 5, 2, 0xFFD5281F);
+        parpadeo = giro != antes ? 0 : (parpadeo + dt) % .8;
+    }
+
+    /** Visto de atrás y de arriba. Medidas en doscientos avos del ancho; la trompa queda hacia y = -14. */
+    private void dibujarAuto(Lienzo g) {
+        int claro = mezcla(auto, 0xFFFFFFFF, .34), brillo = mezcla(auto, 0xFFFFFFFF, .58), oscuro = mezcla(auto, 0xFF000000, .5), junta = mezcla(auto, 0xFF000000, .68);
+        float w = (float) Math.max(92, Math.min(132, 132 - (alto - 340) * .06)), e = w / 200;
+        g.guardar(CX - w / 2, AUTO_Y - w * .55f, e);
+        if (esNoche) faros(g);
+        g.brillo(100, 100, 132, 128, 0x99000000);
+        g.ovalo(100, 172, 104, 24, 0x880B0D10);
+        g.caja(15, 140, 32, 49, 9, 0xFF0B0D10);
+        g.caja(153, 140, 32, 49, 9, 0xFF0B0D10);
+        // espejos
+        trazo(g, "M 43 33 Q 28 27 25 35 Q 24 44 31 46 L 40 44 Z M 157 33 Q 172 27 175 35 Q 176 44 169 46 L 160 44 Z"); g.pintar(claro, oscuro, 28, 46);
+        // carrocería, más angosta hacia la trompa
+        trazo(g, "M 60 -8 Q 100 -19 140 -8 Q 159 8 166 48 Q 172 74 184 95 Q 192 110 192 130 Q 193 158 187 171 Q 183 183 168 184 L 32 184 Q 17 183 13 171 Q 7 158 8 130 Q 8 110 16 95 Q 28 74 34 48 Q 41 8 60 -8 Z"); g.pintar(mezcla(auto, 0xFFFFFFFF, .2), oscuro, -10, 184);
+        g.raya(80, -11, 77, 2, 1.6f, oscuro);
+        g.raya(120, -11, 123, 2, 1.6f, oscuro);
+        // vidrios: parabrisas y costados asoman alrededor del techo
+        trazo(g, "M 61 7 Q 100 -4 139 7 Q 154 34 167 90 Q 100 112 33 90 Q 46 34 61 7 Z"); g.pintar(0xFF10161B);
+        trazo(g, "M 47 58 Q 40 76 32 91 L 45 97 L 54 62 Z M 153 58 Q 160 76 168 91 L 155 97 L 146 62 Z"); g.pintar(auto);
+        // techo
+        trazo(g, "M 66 13 Q 100 4 134 13 Q 146 34 151 58 Q 100 46 49 58 Q 54 34 66 13 Z"); g.pintar(brillo, auto, 4, 56);
+        g.raya(68, 16, 57, 49, 1.8f, oscuro);
+        g.raya(132, 16, 143, 49, 1.8f, oscuro);
+        // luneta
+        trazo(g, "M 50 63 Q 100 51 150 63 Q 157 80 159 95 Q 130 107 100 107 Q 70 107 41 95 Q 43 80 50 63 Z"); g.pintar(0xFF0D1216, 0xFF25323B, 56, 106);
+        trazo(g, "M 58 66 Q 76 61 94 60.5 L 78 102 Q 62 100 49 94 Q 52 79 58 66 Z"); g.pintar(0x4DA9C4D6);
+        g.raya(100, 103, 132, 96, 2.4f, 0xFF050708);
+        // alerón y tercera luz
+        trazo(g, "M 50 51 Q 100 39 150 51 L 156 62 Q 100 50 44 62 Z"); g.pintar(brillo, auto, 42, 60);
+        trazo(g, "M 44 62 Q 100 50 156 62 L 155 65.5 Q 100 54 45 65.5 Z"); g.pintar(junta);
+        if (freno) g.brillo(100, 54, 52, 20, 0xCCFF2A1A);
+        trazo(g, "M 80 52 Q 100 50 120 52 L 120 56 Q 100 54 80 56 Z"); g.pintar(freno ? 0xFFFF4A38 : 0xFF9A1C15);
+        // hombros, portón y paragolpes
+        trazo(g, "M 28 90 Q 60 111 100 111 Q 140 111 172 90 L 174 93 Q 142 114.5 100 114.5 Q 58 114.5 26 93 Z"); g.pintar(claro);
+        trazo(g, "M 63 121 Q 64 137 56 143 Q 100 150 144 143 Q 136 137 137 121 L 139 121 Q 139 136 147 144 Q 100 152 53 144 Q 61 136 61 121 Z"); g.pintar(junta);
+        g.ovalo(100, 122, 4.2f, 4.6f, 0xFFC9D0D6);
+        trazo(g, "M 10 137 Q 30 147 56 150 Q 100 155 144 150 Q 170 147 190 137 L 190 139.5 Q 170 149.5 144 152.5 Q 100 157.5 56 152.5 Q 30 149.5 10 139.5 Z"); g.pintar(claro);
+        g.caja(73, 158, 54, 14, 3, 0xFF0B0E11);
+        g.caja(77, 160.3f, 46, 9.4f, 2, 0xFFEFF2F3);
+        trazo(g, "M 38 174 Q 100 169 162 174 Q 160 183 152 184 L 48 184 Q 40 183 38 174 Z"); g.pintar(0xFF101418);
+        g.caja(20, 164, 17, 5, 2, 0xFFB5231B);
+        g.caja(163, 164, 17, 5, 2, 0xFFB5231B);
+        traseras(g);
         g.volver();
+    }
+
+    /** Nacen en punta hacia el portón y se abren hacia el costado. */
+    private void traseras(Lienzo g) {
+        boolean prende = giro != 0 && parpadeo < .42;
+        for (int i = 0; i < 2; i++) {
+            boolean izq = i == 0;
+            float x = izq ? 36 : 164;
+            if (freno) {
+                g.brillo(x, 114, 84, 60, 0xE0FF2A1A);
+            } else if (esNoche) g.brillo(x, 114, 60, 40, 0x80FF2A1A);
+            trazo(g, izq ? "M 21 94 Q 45 102 71 119 Q 45 130 10 128 Q 8 109 21 94 Z" : "M 179 94 Q 155 102 129 119 Q 155 130 190 128 Q 192 109 179 94 Z");
+            if (freno) g.pintar(0xFFFF6A55, 0xFFFF2614, 94, 130);
+            else if (esNoche) g.pintar(0xFFF0402F, 0xFFA8160F, 94, 130);
+            else g.pintar(0xFFC9352A, 0xFF86130D, 94, 130);
+            trazo(g, izq ? "M 20 102 Q 40 107 59 117.5 Q 40 112 18.5 107 Z M 16 111 Q 36 114 54 119 Q 35 118 15 116 Z" : "M 180 102 Q 160 107 141 117.5 Q 160 112 181.5 107 Z M 184 111 Q 164 114 146 119 Q 165 118 185 116 Z");
+            g.pintar(freno ? 0xFFFFF1EC : esNoche ? 0xFFFFB7AE : 0xFFE88F86);
+            boolean este = prende && izq == giro < 0;
+            if (este) {
+                g.brillo(izq ? 22 : 178, 122, 80, 52, 0xE6FFA51E);
+            }
+            trazo(g, este ? izq ? "M 11 118 Q 38 124 62 121 Q 40 131.5 10 129 Z" : "M 189 118 Q 162 124 138 121 Q 160 131.5 190 129 Z"
+                    : izq ? "M 12 122 Q 38 124.5 58 121 Q 38 128.5 11 127 Z" : "M 188 122 Q 162 124.5 142 121 Q 162 128.5 189 127 Z");
+            g.pintar(este ? 0xFFFFB02E : 0xFFF3D9D3);
+        }
+    }
+
+    /** Los haces blancos hacia adelante; la trompa casi no se ve, pero la luz sí. */
+    private void faros(Lienzo g) {
+        // varios abanicos, uno adentro del otro, para que el borde sea suave
+        for (int lado = -1; lado < 2; lado += 2) for (int k = 0; k < 6; k++) {
+            float x = 100 + lado * 33, abre = 118 - k * 17, lejos = -262 + k * 13, cx = x + lado * 26;
+            g.empezar();
+            g.mover(x - 11, -9);
+            g.linea(x + 11, -9);
+            g.linea(cx + abre, lejos + 38);
+            g.curva(cx, lejos - 26, cx - abre, lejos + 38);
+            g.cerrar();
+            g.pintar(0x00E6F1FF, 0x20E6F1FF, lejos, -8);
+        }
+        for (int i = -1; i < 2; i += 2) {
+            g.brillo(100 + i * 33, -11, 40, 26, 0xD0E6F1FF);
+            g.raya(100 + i * 25, -14, 100 + i * 42, -8, 5, 0xFFFFFFFF);
+        }
     }
 }

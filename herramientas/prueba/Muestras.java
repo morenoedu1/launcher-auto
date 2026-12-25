@@ -35,6 +35,7 @@ public class Muestras {
             o.nombres = new String[]{"Radio", "YouTube", "Spotify", "Maps", "Todas", sin ? null : "Android Auto"};
             int[] ic = {0, 1, 2, 3, 4, 17};
             System.arraycopy(ic, 0, o.contorno, 0, 6);
+            o.deNoche = o.esNoche = Boolean.getBoolean("noche");
             o.dia = "Jueves"; o.fecha = "24 de dic"; o.hora = "14:40"; o.temperatura = 31; o.estado = "GPS listo"; o.colorEstado = 0xFF8BE0AB; o.internet = true;
             o.radares = !sin; o.cancion = "Canción de ejemplo"; o.artista = "Artista"; o.sonando = true; o.avance = .4; Prueba.conTapa = !sin;
             BufferedImage im = new BufferedImage((int) (1280 * e), (int) (720 * e), BufferedImage.TYPE_INT_RGB);

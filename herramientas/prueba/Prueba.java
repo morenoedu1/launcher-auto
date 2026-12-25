@@ -58,6 +58,15 @@ public class Prueba implements Lienzo {
     }
     public void recortarTrazo() { pila.push(new Object[]{g.getClip(), g.getTransform()}); g.clip(p); }
     public void ovalo(float x, float y, float a, float b, int c) { g.setColor(new Color(c, true)); g.fill(new Ellipse2D.Float(x - a, y - b, 2 * a, 2 * b)); }
+    public void brillo(float cx, float cy, float rx, float ry, int color) {
+        int f = color >>> 24, b = color & 0xFFFFFF;
+        AffineTransform v = g.getTransform();
+        g.translate(cx, cy);
+        g.scale(rx / 100, ry / 100);
+        g.setPaint(new RadialGradientPaint(0, 0, 100, new float[]{0, .4f, .75f, 1}, new Color[]{new Color(color, true), new Color(f * 11 / 20 << 24 | b, true), new Color(f * 3 / 20 << 24 | b, true), new Color(b, true)}));
+        g.fill(new Ellipse2D.Float(-100, -100, 200, 200));
+        g.setTransform(v);
+    }
     public void caja(float x, float y, float w, float h, float r, int c) { g.setColor(new Color(c, true)); g.fill(new RoundRectangle2D.Float(x, y, w, h, 2 * r, 2 * r)); }
     public void arco(float x, float y, float r, float w, float d, float b, int c) {
         g.setColor(new Color(c, true));

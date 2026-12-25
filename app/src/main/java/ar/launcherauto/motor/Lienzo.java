@@ -13,6 +13,8 @@ public interface Lienzo {
     /** Llena el trazo repitiendo una textura. */
     void pintarTextura(int[] px, int w, int h);
     void ovalo(float cx, float cy, float rx, float ry, int color);
+    /** Una luz (o sombra) que se apaga hacia el borde. */
+    void brillo(float cx, float cy, float rx, float ry, int color);
     void caja(float x, float y, float w, float h, float r, int color);
     /** Línea con puntas redondas. */
     void raya(float x0, float y0, float x1, float y1, float ancho, int color);
