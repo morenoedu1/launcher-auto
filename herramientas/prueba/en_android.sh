@@ -123,6 +123,16 @@ echo "pedidos con avisos prendidos: $ANTES, después de apagarlos: $(pedidos)"; 
 adb shell input tap $(sed -n 4p /tmp/toques); sleep 8
 adb emu geo fix -61.9777 -33.7121 90 8 5 > /dev/null; sleep 5
 echo "al volver a prenderlos: $(pedidos)"; [ "$(pedidos)" -gt "$ANTES" ]
+# GPS: con otra app adelante y los avisos apagados, el auto no lo suelta
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2; toca 'GPS y sat'; sleep 2
+adb exec-out screencap -p > $V/android-satelites.png; adb shell input keyevent 4; sleep 1
+adb shell input tap $(sed -n 4p /tmp/toques); sleep 2
+adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 5
+adb shell dumpsys activity services ar.launcherauto | grep -m1 "isForeground=true"
+adb shell dumpsys location | grep -m3 "ar.launcherauto"
+adb shell am start -W -n ar.launcherauto/.Principal; sleep 3
+adb shell input tap $(sed -n 4p /tmp/toques); sleep 2
+adb logcat -d -s Antena | tee $V/antena.txt; grep -q "señal a los" $V/antena.txt
 # estilos: elegir algunos desde el menú, con el viaje andando, y medir la fluidez de cada uno
 estilo() {
   adb shell input tap $(sed -n 1p /tmp/toques); sleep 2

@@ -1,7 +1,6 @@
 package ar.launcherauto;
 
 import android.Manifest;
-import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ComponentName;
@@ -14,7 +13,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
 import android.location.LocationListener;
-import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.os.Build;
@@ -75,7 +73,7 @@ public final class Principal extends Activity implements LocationListener {
     private static final int VERDE = 0xFF8BE0AB, AMBAR = 0xFFFFCA7B;
 
     private SharedPreferences datos;
-    private LocationManager gps;
+    private Antena gps;
     private Mapa mapa;
     private Guia guia;
     private Motor motor;
@@ -88,7 +86,6 @@ public final class Principal extends Activity implements LocationListener {
     private List<Estilo> estilos = new ArrayList<>();
     private Navegacion navegacion;
     private int segundos;
-    private long ultimaLectura;
     private boolean pidiendo;
     private final Handler reloj = new Handler(Looper.getMainLooper());
     private final Runnable cadaSegundo = new Runnable() {
@@ -107,7 +104,7 @@ public final class Principal extends Activity implements LocationListener {
             getWindow().setAttributes(a);
         }
         datos = getSharedPreferences("launcher", MODE_PRIVATE);
-        gps = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        gps = Antena.de(this);
         actualizador = new Actualizador(this);
         archivo = new ArchivoMapa(this);
         if (Pintor.tecno == null) Pintor.cargar(getAssets());
@@ -165,7 +162,7 @@ public final class Principal extends Activity implements LocationListener {
         pantalla.andar(false);
         reloj.removeCallbacks(cadaSegundo);
         musica.escuchar(false);
-        gps.removeUpdates(this);
+        gps.dejar(this);
         guardarLugar();
     }
 
@@ -180,7 +177,6 @@ public final class Principal extends Activity implements LocationListener {
     // ---- GPS ----
     private boolean permiso() { return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
 
-    @SuppressLint("MissingPermission")
     private void escucharGps() {
         if (!permiso()) {
             if (!pidiendo) {
@@ -189,17 +185,17 @@ public final class Principal extends Activity implements LocationListener {
             }
             return;
         }
-        try {
-            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0, this);
-        } catch (IllegalArgumentException e) {
-            Toast.makeText(this, "Este equipo no tiene GPS", Toast.LENGTH_LONG).show();
-        }
+        if (gps.existe()) gps.escuchar(this, 0);
+        else Toast.makeText(this, "Este equipo no tiene GPS", Toast.LENGTH_LONG).show();
     }
 
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (permiso()) escucharGps(); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
+        if (!permiso()) return;
+        escucharGps();
+        Radares.revisar(this);
+    }
 
     @Override public void onLocationChanged(Location l) {
-        ultimaLectura = SystemClock.elapsedRealtime();
         if (guia.simula || l.hasAccuracy() && l.getAccuracy() > 60) return;
         guia.gps(l.getLatitude(), l.getLongitude(), l.hasSpeed() ? l.getSpeed() * 3.6 : -1, l.hasBearing() ? l.getBearing() : -1, l.getElapsedRealtimeNanos() / 1e9);
     }
@@ -240,8 +236,8 @@ Locale ar = new Locale("es", "AR");
         // cada pedido contestado deja callado al teléfono 11 minutos: sólo si acá se va a avisar
         if (segundos++ % 300 == 2 && Radares.prendido(this)) DelTelefono.pedir(this);
         motor.hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
-        boolean hay = ultimaLectura > 0 && SystemClock.elapsedRealtime() - ultimaLectura < 5000;
-        motor.estado = guia.simula ? "Simulación" : !permiso() ? "Falta permiso de GPS" : !gps.isProviderEnabled(LocationManager.GPS_PROVIDER) ? "GPS apagado" : hay ? "GPS listo" : "Buscando GPS…";
+        boolean hay = gps.hay();
+        motor.estado = guia.simula ? "Simulación" : !permiso() ? "Falta permiso de GPS" : !gps.habilitado() ? "GPS apagado" : hay ? "GPS listo" : gps.satelites > 0 ? "Buscando GPS: " + gps.satelites + " sat." : "Buscando GPS…";
         motor.colorEstado = hay && !guia.simula ? VERDE : AMBAR;
         ConnectivityManager m = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork());
@@ -483,6 +479,7 @@ Locale ar = new Locale("es", "AR");
         o.put("Conectar la música", this::pedirMusica);
         o.put(guia.simula ? "Terminar la simulación" : "Simular un paseo", this::simular);
         o.put(nueva != null ? "Actualizar a la versión " + nueva.nombre : "Buscar actualización (tenés la " + Actualizador.actual(this) + ")", () -> buscarNueva(true, false));
+        o.put("GPS y satélites", this::verGps);
         o.put("Temperatura de afuera", () -> {
             mostrar(new AlertDialog.Builder(this).setTitle("Temperatura de afuera").setMessage((temperatura.actual() == null ? "El launcher todavía no la recibió. Suele llegar cuando cambia, con el auto en marcha. Si no aparece, mandale a Claude una foto de esto:\n\n"
                     : "Afuera hay " + temperatura.actual() + " grados.\n\n") + temperatura.detalle()).setPositiveButton("Listo", null));
@@ -508,6 +505,23 @@ Locale ar = new Locale("es", "AR");
         });
         List<Runnable> que = new ArrayList<>(o.values());
         mostrar(new AlertDialog.Builder(this).setTitle("Ajustes").setItems(o.keySet().toArray(new String[0]), (d, w) -> que.get(w).run()));
+    }
+
+    /** Se actualiza sola mientras está abierta. */
+    private void verGps() {
+        AlertDialog a = new AlertDialog.Builder(this).setTitle("GPS").setMessage(gps.detalle()).setPositiveButton("Listo", null).create();
+        Runnable r = new Runnable() {
+            @Override public void run() {
+                a.setMessage(gps.detalle());
+                reloj.postDelayed(this, 1000);
+            }
+        };
+        a.setOnDismissListener(d -> {
+            reloj.removeCallbacks(r);
+            pantallaCompleta();
+        });
+        a.show();
+        reloj.postDelayed(r, 1000);
     }
 
     // ---- estilos ----

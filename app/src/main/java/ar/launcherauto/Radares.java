@@ -11,7 +11,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationListener;
-import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Looper;
@@ -41,7 +40,7 @@ public final class Radares extends Service implements LocationListener {
     private static final long PARADA = 5 * 60000;
 
     private final Avisador avisador = new Avisador();
-    private LocationManager gps;
+    private Antena gps;
     private Locutor voz;
     private long movido;
     private boolean lento, alarma;
@@ -69,10 +68,13 @@ public final class Radares extends Service implements LocationListener {
         DelTelefono.soltar(c);
     }
 
+    /** En el auto anda siempre, para no soltar el GPS al pasar a otra app. */
+    private static boolean hace(Context c) { return prendido(c) || Navegacion.activa() || Antena.enAuto(c); }
+
     /** Hace falta para los avisos de radares o para un recorrido. Arrancarlo, sólo con la app a la vista: Android no deja prender el GPS desde atrás. */
     static void revisar(Context c) {
         Intent i = new Intent(c, Radares.class);
-        if (prendido(c) || Navegacion.activa()) c.startForegroundService(i);
+        if (hace(c)) c.startForegroundService(i);
         else c.stopService(i);
     }
 
@@ -80,9 +82,10 @@ public final class Radares extends Service implements LocationListener {
         PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, Principal.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent apagar = PendingIntent.getService(this, 1, new Intent(this, Radares.class).setAction(APAGAR), PendingIntent.FLAG_IMMUTABLE);
         boolean r = prendido(this), n = Navegacion.activa();
-        return new Notification.Builder(this, CANAL).setSmallIcon(R.drawable.aviso).setContentTitle(r && n ? "Radares e indicaciones" : n ? "Indicaciones en marcha" : "Avisos de radares prendidos")
-                .setContentText("Suena por los parlantes").setContentIntent(abrir).setOngoing(true)
-                .addAction(new Notification.Action.Builder(null, "Apagar", apagar).build()).build();
+        Notification.Builder b = new Notification.Builder(this, CANAL).setSmallIcon(R.drawable.aviso).setContentTitle(r && n ? "Radares e indicaciones" : n ? "Indicaciones en marcha" : r ? "Avisos de radares prendidos" : "GPS prendido")
+                .setContentText(r || n ? "Suena por los parlantes" : "Para tener la ubicación siempre lista").setContentIntent(abrir).setOngoing(true);
+        if (r || n) b.addAction(new Notification.Action.Builder(null, "Apagar", apagar).build());
+        return b.build();
     }
 
     @Override public void onCreate() {
@@ -93,7 +96,7 @@ public final class Radares extends Service implements LocationListener {
             stopSelf();
             return;
         }
-        gps = getSystemService(LocationManager.class);
+        gps = Antena.de(this);
         movido = SystemClock.elapsedRealtime();
         escuchar(false);
     }
@@ -124,7 +127,7 @@ public final class Radares extends Service implements LocationListener {
             apagar(this);
         }
         preparar();
-        if (!prendido(this) && !Navegacion.activa()) stopSelf(); // Android lo revivió y ya no hace falta
+        if (!hace(this)) stopSelf(); // Android lo revivió y ya no hace falta
         return START_STICKY;
     }
 
@@ -150,19 +153,14 @@ public final class Radares extends Service implements LocationListener {
 
     private void escuchar(boolean espaciado) {
         lento = espaciado;
-        try {
-            gps.removeUpdates(this);
-            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, espaciado ? 10000 : 1000, 0, this, Looper.getMainLooper());
-        } catch (SecurityException | IllegalArgumentException e) {
-            stopSelf(); // sin permiso o sin GPS
-        }
+        gps.escuchar(this, espaciado ? 10000 : 1000);
     }
 
     @Override public void onLocationChanged(Location l) {
         if (l.hasAccuracy() && l.getAccuracy() > 60) return;
         long ahora = SystemClock.elapsedRealtime();
         if (l.getSpeed() > 2) movido = ahora;
-        if (lento != ahora - movido > PARADA) escuchar(!lento);
+        if (!Antena.enAuto(this) && lento != ahora - movido > PARADA) escuchar(!lento);
         // hay equipos que informan rumbo cero cuando no lo saben
         double rumbo = l.hasBearing() && l.getBearing() != 0 ? l.getBearing() : Double.NaN;
         Navegacion n = Navegacion.actual();
@@ -190,7 +188,7 @@ public final class Radares extends Service implements LocationListener {
 
     @Override public void onDestroy() {
         adelante = null;
-        if (gps != null) gps.removeUpdates(this);
+        if (gps != null) gps.dejar(this);
         callar();
         super.onDestroy();
     }
