@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
@@ -14,6 +15,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
 import android.location.LocationListener;
 import android.net.ConnectivityManager;
+import android.net.Uri;
 import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
@@ -146,6 +148,7 @@ public final class Principal extends Activity implements LocationListener {
         if (pantalla == null) return;
         pantallaCompleta();
         cargarBotones(); // por si se instaló o sacó alguna app
+        if (refrescarApps != null) refrescarApps.run();
         pantalla.andar(true);
         reloj.post(cadaSegundo);
         musica.escuchar(true);
@@ -323,7 +326,51 @@ Locale ar = new Locale("es", "AR");
 
     private void verTodas() {
         List<ResolveInfo> l = apps();
-        mostrar(new AlertDialog.Builder(this).setTitle("Todas las apps").setAdapter(new ListaApps(this, l, false), (d, w) -> abrir(componente(l.get(w)))));
+        ListaApps a = new ListaApps(this, l, false);
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("Todas las apps (dejá apretada una para más opciones)").setAdapter(a, (x, w) -> abrir(componente(l.get(w)))).create();
+        d.getListView().setOnItemLongClickListener((p, v, i, id) -> {
+            opciones(l.get(i));
+            return true;
+        });
+        refrescarApps = () -> {
+            l.clear();
+            l.addAll(apps());
+            a.notifyDataSetChanged();
+        };
+        d.setOnDismissListener(x -> {
+            refrescarApps = null;
+            pantallaCompleta();
+        });
+        d.show();
+    }
+
+    /** Mientras la lista está abierta, la pone al día: al volver de desinstalar, por ejemplo. */
+    private Runnable refrescarApps;
+
+    private void opciones(ResolveInfo r) {
+        PackageManager pm = getPackageManager();
+        String paquete = r.activityInfo.packageName, nombre = r.loadLabel(pm).toString();
+        Uri u = Uri.parse("package:" + paquete);
+        boolean fija = (r.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+        Map<String, Runnable> o = new LinkedHashMap<>();
+        o.put("Abrir", () -> abrir(componente(r)));
+        if (!fija) o.put("Desinstalar", () -> ir(new Intent(Intent.ACTION_DELETE, u)));
+        o.put(fija ? "Desactivar, cerrar o borrar datos" : "Cerrar del todo, permisos y espacio", () -> ir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u)));
+        o.put("Poner en un botón", () -> queBoton(i -> {
+            datos.edit().putString("boton" + i, componente(r).flattenToString()).remove("icono" + i).apply();
+            cargarBotones();
+            Toast.makeText(this, nombre + " quedó en el botón", Toast.LENGTH_SHORT).show();
+        }));
+        List<Runnable> que = new ArrayList<>(o.values());
+        mostrar(new AlertDialog.Builder(this).setTitle(fija ? nombre + " (viene con el equipo, no se desinstala)" : nombre).setItems(o.keySet().toArray(new String[0]), (d, w) -> que.get(w).run()));
+    }
+
+    private void ir(Intent i) {
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "Este equipo no muestra esa pantalla", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void elegirApp(int i) {

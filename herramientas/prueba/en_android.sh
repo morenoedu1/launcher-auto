@@ -60,7 +60,7 @@ toca() {
     adb shell uiautomator dump /sdcard/u.xml > /dev/null || true
     adb shell cat /sdcard/u.xml > /tmp/u.xml
     D=$(python3 herramientas/prueba/toca.py /tmp/u.xml "$1")
-    if [ -n "$D" ]; then adb shell input tap $D; sleep 2; return 0; fi
+    if [ -n "$D" ]; then if [ -n "$LARGO" ]; then adb shell input swipe $D $D 1000; else adb shell input tap $D; fi; sleep 2; return 0; fi
     adb shell input swipe 512 420 512 220 400; sleep 1
   done
   echo "No está en pantalla: $1"; return 1
@@ -145,6 +145,19 @@ adb shell dumpsys location | grep -m3 "ar.launcherauto"
 adb shell am start -W -n ar.launcherauto/.Principal; sleep 3
 adb shell input tap $(sed -n 4p /tmp/toques); sleep 2
 adb logcat -d -s Antena | tee $V/antena.txt; grep -q "señal a los" $V/antena.txt
+# desinstalar una app dejándola apretada en "Todas"
+curl -fsSL --retry 5 --retry-all-errors -o /tmp/otra.apk https://github.com/$GITHUB_REPOSITORY/releases/download/radares-v0.1.9/radares.apk
+adb install /tmp/otra.apk
+adb shell input tap $(sed -n 2p /tmp/toques); sleep 4
+LARGO=1 toca 'Radares"'; adb exec-out screencap -p > $V/android-app-opciones.png
+toca 'Desinstalar"'; sleep 2; adb exec-out screencap -p > $V/android-app-desinstalar.png
+toca '(?:OK|Ok|Aceptar)"'; sleep 4
+adb exec-out screencap -p > $V/android-app-despues.png
+if adb shell pm list packages | grep -q "ar.launcherauto.radares"; then echo "no se desinstaló"; exit 1; fi
+adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml | grep -q "Todas las apps"
+if adb shell cat /sdcard/u.xml | grep -q 'text="Radares"'; then echo "la lista no se actualizó"; exit 1; fi
+LARGO=1 toca 'Settings"'; adb exec-out screencap -p > $V/android-app-sistema.png
+adb shell cat /sdcard/u.xml > /dev/null; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 1
 # estilos: elegir algunos desde el menú, con el viaje andando, y medir la fluidez de cada uno
 estilo() {
   adb shell input tap $(sed -n 1p /tmp/toques); sleep 2
