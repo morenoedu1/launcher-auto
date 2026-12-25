@@ -7,6 +7,7 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.SoundPool;
+import android.media.audiofx.LoudnessEnhancer;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -48,7 +49,8 @@ final class Locutor {
     private final AudioManager audio;
     private final AudioAttributes como = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
-    private final AudioFocusRequest foco;
+    private final AudioFocusRequest foco, pausa;
+    private AudioFocusRequest tengo;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ArrayDeque<Frase> cola = new ArrayDeque<>();
     private Frase ahora;
@@ -58,6 +60,7 @@ final class Locutor {
         this.c = c;
         audio = c.getSystemService(AudioManager.class);
         foco = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(como).build();
+        pausa = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(como).build();
         campanas = new SoundPool.Builder().setMaxStreams(3).setAudioAttributes(como).build();
         try (AssetFileDescriptor a = c.getAssets().openFd("sonidos/campana_pasado.wav")) {
             campana = campanas.load(a, 1);
@@ -70,6 +73,19 @@ final class Locutor {
     static int volumen(Context c) { return Math.max(0, Math.min(3, c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("volumen", 2))); }
 
     static boolean radaresHablados(Context c) { return c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean("radaresHablados", true); }
+
+    /** Android no deja elegir cuánto baja la música: o la baja él, o se pausa y sigue sola al terminar. */
+    static boolean pausaMusica(Context c) { return c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean("radaresPausan", true); }
+
+    /** Cuánto más fuerte que lo normal habla el aviso de radares: 0, 1 o 2. */
+    static int fuerza(Context c) { return Math.max(0, Math.min(2, c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("radaresFuerza", 1))); }
+
+    private void pedir(AudioFocusRequest r) {
+        AudioFocusRequest antes = tengo;
+        tengo = r;
+        audio.requestAudioFocus(r);
+        if (antes != null && antes != r) audio.abandonAudioFocusRequest(antes);
+    }
 
     void indicar(List<String> frases) {
         if (!frases.isEmpty() && volumen(c) > 0) decir(VIAJE, frases, "voz/%s.ogg");
@@ -130,7 +146,7 @@ final class Locutor {
             soltar();
             return;
         }
-        audio.requestAudioFocus(foco);
+        pedir(f.tipo == RADAR && pausaMusica(c) ? pausa : foco);
         MediaPlayer n = new MediaPlayer();
         m = n;
         try (AssetFileDescriptor a = c.getAssets().openFd(f.archivo)) {
@@ -138,8 +154,10 @@ final class Locutor {
             n.setDataSource(a.getFileDescriptor(), a.getStartOffset(), a.getLength());
             float v = f.tipo == RADAR ? 1 : VOLUMENES[volumen(c)];
             n.setVolume(v, v);
+            if (f.tipo == RADAR && f.archivo.startsWith("voz/") && fuerza(c) > 0) reforzar(n);
             n.setOnCompletionListener(x -> {
                 x.release();
+                soltarRefuerzo();
                 if (m == x) { m = null; seguir(); }
             });
             n.setOnErrorListener((x, q, e) -> {
@@ -156,8 +174,30 @@ final class Locutor {
         }
     }
 
+    private LoudnessEnhancer refuerzo;
+
+    private void reforzar(MediaPlayer n) {
+        soltarRefuerzo();
+        try {
+            refuerzo = new LoudnessEnhancer(n.getAudioSessionId());
+            refuerzo.setTargetGain(fuerza(c) * 600);
+            refuerzo.setEnabled(true);
+        } catch (RuntimeException e) {
+            Log.w("Indicaciones", "este equipo no deja reforzar la voz");
+        }
+    }
+
+    private void soltarRefuerzo() {
+        if (refuerzo != null) refuerzo.release();
+        refuerzo = null;
+    }
+
     private void soltar() {
-        if (ahora == null && !sonando) audio.abandonAudioFocusRequest(foco);
+        soltarRefuerzo();
+        if (ahora != null) return;
+        if (sonando) { if (tengo == pausa) pedir(foco); return; } // la campanita sigue: que vuelva la música, baja
+        if (tengo != null) audio.abandonAudioFocusRequest(tengo);
+        tengo = null;
     }
 
     // ---- la campanita de ir pasado de velocidad ----
@@ -175,7 +215,7 @@ final class Locutor {
             if (ms > 0 && !sonando) {
                 sonando = true;
                 toques = 0;
-                audio.requestAudioFocus(foco);
+                if (ahora == null) pedir(foco);
                 repetir();
             }
         });

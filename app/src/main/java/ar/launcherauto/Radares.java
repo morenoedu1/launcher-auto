@@ -159,6 +159,7 @@ public final class Radares extends Service implements LocationListener {
     @Override public void onLocationChanged(Location l) {
         if (l.hasAccuracy() && l.getAccuracy() > 60) return;
         boolean firme = Antena.delGps(l) || l.hasSpeed() && l.hasAccuracy() && l.getAccuracy() <= 40;
+        Recorridos.de(this).mover(l);
         long ahora = SystemClock.elapsedRealtime();
         if (l.getSpeed() > 2) movido = ahora;
         if (!Antena.enAuto(this) && lento != ahora - movido > PARADA) escuchar(!lento);

@@ -52,6 +52,8 @@ final class Antena implements LocationListener {
     private boolean prendida, conAyuda;
     /** Satélites que se escuchan ahora y la señal del mejor. */
     int satelites, mejor;
+    /** Los que llegan con fuerza para bajar sus datos. */
+    private int fuertes;
     /** La última lectura. */
     Location lugar;
     private long ultima, desde, tic, escuchados, ayuda;
@@ -60,13 +62,15 @@ final class Antena implements LocationListener {
 
     private final GnssStatus.Callback cielo = new GnssStatus.Callback() {
         @Override public void onSatelliteStatusChanged(GnssStatus s) {
-            int n = 0;
+            int n = 0, f = 0;
             float m = 0;
             for (int i = 0; i < s.getSatelliteCount(); i++) if (s.getCn0DbHz(i) > 0) {
                 n++;
                 m = Math.max(m, s.getCn0DbHz(i));
+                if (s.getCn0DbHz(i) >= 28) f++;
             }
             satelites = n;
+            fuertes = f;
             mejor = Math.round(m);
             if (n > 0) escuchados = SystemClock.elapsedRealtime();
         }
@@ -256,14 +260,14 @@ final class Antena implements LocationListener {
         if (!habilitado()) return "La ubicación está apagada en los ajustes de Android.";
         boolean hay = hay();
         StringBuilder s = new StringBuilder(hay ? "Con señal." : prendida ? "Buscando hace " + tiempo(buscando()) + "." : "Apagado.");
-        s.append("\n\nSatélites que escucha: ").append(satelites);
-        if (mejor > 0) s.append("\nSeñal del mejor: ").append(mejor).append(mejor >= 35 ? " (buena)" : mejor >= 27 ? " (regular)" : " (floja)");
+        s.append("\n\nSatélites que escucha: ").append(satelites).append(satelites > 0 ? ", con fuerza suficiente: " + fuertes + " (hacen falta 4)" : "");
+        if (mejor > 0) s.append("\nSeñal del mejor: ").append(mejor).append(mejor >= 38 ? " (buena)" : mejor >= 32 ? " (regular)" : " (floja, al aire libre suele pasar de 40)");
         if (!tardo.isEmpty()) {
             s.append("\nÚltimas búsquedas: ");
             for (int i = 0; i < tardo.size(); i++) s.append(i == 0 ? "" : ", ").append(tiempo(tardo.get(i)));
         }
         if (!hay) s.append("\n\n").append(satelites == 0 ? "No escucha ninguno. Bajo techo es normal. Si pasa más de dos minutos al aire libre, lo más probable es la antena: que esté desenchufada, tapada o fallada."
-                : mejor < 27 || satelites < 4 ? "Escucha pocos o muy flojo. Suele ser por estar bajo techo, o por la antena tapada por algo de metal."
+                : fuertes < 4 ? "Le llega muy flojo para ubicarse solo. Si está al aire libre, es la antena: tapada por algo de metal, mal ubicada o mal enchufada. Movela mirando estos números."
                 : "Escucha bien y se está ubicando. Al aire libre no debería faltar mucho.");
         s.append("\n\nUbicación por wifi y antenas: ").append(fuente.isEmpty() ? "este equipo no la tiene." : aprox == 0 ? "todavía no llegó (" + fuente + ")."
                 : "de " + fuente + ", con error de unos " + precisa + " m, hace " + tiempo((int) ((SystemClock.elapsedRealtime() - aprox) / 1000)) + ".");

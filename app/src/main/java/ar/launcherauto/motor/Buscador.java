@@ -45,7 +45,7 @@ public final class Buscador {
     }
 
     /** Minúsculas sin acentos y sólo letras, números y espacios simples. A mano, porque corre miles de veces. */
-    static String llano(String s) {
+    public static String llano(String s) {
         StringBuilder r = new StringBuilder(s.length());
         boolean hueco = false;
         for (int i = 0; i < s.length(); i++) {
@@ -58,6 +58,36 @@ public final class Buscador {
             } else hueco = true;
         }
         return r.toString();
+    }
+
+    private static final Pattern VERBO = Pattern.compile("^(?:(?:ok|bueno|dale|che|por favor|hola)[ ,]+)*(?:quiero ir|quisiera ir|necesito ir|tengo que ir|ll[eé]vame|llevame|llevar?me|vamos|vayamos|and[aá]|navegá|navega|navegar|c[oó]mo llego|poneme|busc[aá]me|busc[aá]|buscar|ir)(?=[ ,])[ ,]*(?:(?:a|al|hasta|para|hacia)(?= ))? *", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /** De "llevame a la esquina de Moreno y Mitre en Rosario" a "Moreno y Mitre, Rosario". */
+    public static String pedido(String s) {
+        s = s.trim().replaceAll("[.!?¿¡]+", "");
+        String r = VERBO.matcher(s).replaceFirst("").trim();
+        r = r.replaceFirst("(?i)^(?:a|al|hasta) +", "").replaceFirst("(?i)^(?:la )?esquina de +", "").replaceFirst("(?i)^(?:mi|un|una|el|la) +(?=[^ ]+$)", "").replaceAll("(?i) (?:esquina|casi|entre) ", " y ").replaceAll("(?i),? por favor$", "");
+        r = r.replaceFirst("(?i) (?:en|de la ciudad de) (?=[^ ]+(?: [^ ]+){0,3}$)", ", ");
+        return r.isEmpty() ? s : r;
+    }
+
+    /** Dónde es: "Moreno, Venado Tuerto". Para nombrar los recorridos. */
+    public String describir(double x, double y) throws IOException {
+        int a = (int) x / mapa.LADO, b = (int) y / mapa.LADO;
+        double mejor = 80, k = 111320 / Mapa.UNI * Math.cos(Math.toRadians(y / Mapa.UNI - 90));
+        String n = null;
+        for (int j = b - 1; j <= b + 1; j++)
+            for (int i = a - 1; i <= a + 1; i++)
+                for (Calle c : mapa.calles(j * mapa.COLS + i)) {
+                    if (c.nombre == null) continue;
+                    for (int q = 1; q < c.x.length; q++) {
+                        double ax = (c.x[q - 1] - x) * k, ay = (c.y[q - 1] - y) * Guia.KY, dx = (c.x[q] - c.x[q - 1]) * k, dy = (c.y[q] - c.y[q - 1]) * Guia.KY, l = dx * dx + dy * dy;
+                        double u = l == 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)), d = Math.hypot(ax + u * dx, ay + u * dy);
+                        if (d < mejor) { mejor = d; n = c.nombre; }
+                    }
+                }
+        String l = localidad(x, y);
+        return n == null ? l.isEmpty() ? "Ruta" : "Zona de " + l : l.isEmpty() ? n : n + ", " + l;
     }
 
     private static char sinAcento(char c) {

@@ -20,6 +20,7 @@ import ar.launcherauto.motor.Navegador;
 import ar.launcherauto.motor.Paquete;
 import ar.launcherauto.motor.Red;
 import ar.launcherauto.motor.Ruta;
+import ar.launcherauto.motor.Viajes;
 
 /** El recorrido en marcha. Sigue aunque haya otra app adelante, porque recibe el GPS del servicio. */
 final class Navegacion {
@@ -76,6 +77,24 @@ final class Navegacion {
             List<Buscador.Lugar> f = l;
             boolean g = fallo;
             h.post(() -> { if (n == pedido.get()) r.lista(f, g); });
+        });
+    }
+
+    interface Nombres { void listos(); }
+
+    /** Le pone nombre a la salida y la llegada de los recorridos que no lo tienen. */
+    void nombrar(List<Viajes.Viaje> l, Nombres r) {
+        hilo.execute(() -> {
+            try {
+                if (buscador == null) buscador = new Buscador(p);
+                for (Viajes.Viaje v : l) {
+                    if (v.de.isEmpty()) v.de = buscador.describir((v.lon0 + 180) * Mapa.UNI, (v.lat0 + 90) * Mapa.UNI);
+                    if (v.a.isEmpty()) v.a = buscador.describir((v.lon1 + 180) * Mapa.UNI, (v.lat1 + 90) * Mapa.UNI);
+                }
+            } catch (IOException | RuntimeException e) {
+                Log.w("Recorridos", e);
+            }
+            h.post(r::listos);
         });
     }
 

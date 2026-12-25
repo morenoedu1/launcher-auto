@@ -169,6 +169,24 @@ adb shell input tap 152 553; sleep 6
 adb exec-out screencap -p > $V/android-musica-sigue.png
 adb logcat -d -s Musica
 adb shell dumpsys media_session | grep -A12 "ar.musicaprueba" | grep -q "state=3"
+# pedir el destino por voz, con un micrófono de mentira: va directo a Casa y arranca solo
+adb shell am start -W -n ar.musicaprueba/.Dicta --es frase "'llevame a casa'" > /dev/null; sleep 1
+adb shell am start -W -n ar.launcherauto/.Principal; sleep 3
+F=$(sed -n 5p /tmp/toques); adb shell input swipe $F $F 1000; sleep 4
+adb exec-out screencap -p > $V/android-voz.png; sleep 9
+adb exec-out screencap -p > $V/android-voz-va.png
+adb logcat -d -s Destino Indicaciones | tail -8 | tee $V/voz.txt; grep -q "dicho: .casa" $V/voz.txt; grep -q "empezamos" $V/voz.txt
+adb shell input tap $F; sleep 2; toca 'Terminar el rec'; sleep 1
+adb shell input tap $F; sleep 3; adb exec-out screencap -p > $V/android-microfono.png; adb shell input keyevent 4; sleep 1
+# recorridos, y los avisos con sus opciones
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2; toca 'Recorridos"'; sleep 6
+adb exec-out screencap -p > $V/android-recorridos.png
+adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml | grep -q "km/h"
+adb shell input keyevent 4; sleep 1
+adb shell input tap $(sed -n 1p /tmp/toques); sleep 2; toca 'Avisos de radares'; adb exec-out screencap -p > $V/android-avisos.png
+toca 'Volumen de la voz'; toca 'Muy fuerte'; sleep 2; adb shell dumpsys audio | grep -m3 -i "ar.launcherauto.*GAIN" || true; sleep 4
+adb shell input keyevent 4; sleep 1
+adb logcat -d -s Indicaciones | tail -2; ! adb logcat -d -s Indicaciones | grep "No sonó"
 adb shell am force-stop ar.musicaprueba; adb uninstall ar.musicaprueba
 # estilos: elegir algunos desde el menú, con el viaje andando, y medir la fluidez de cada uno
 estilo() {

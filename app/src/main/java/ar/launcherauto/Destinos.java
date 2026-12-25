@@ -14,6 +14,7 @@ import android.text.Spanned;
 import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,6 +22,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -102,19 +104,38 @@ final class Destinos {
         elegido = e;
     }
 
+    /** Lo que se escribe o se dicta. */
+    private EditText e;
+
+    /** Para dictar en vez de escribir; null si no se puede. */
+    Runnable dictar;
+
     AlertDialog mostrar() {
         n.buscar("zz", x, y, (l, f) -> { }); // que ya esté todo cargado cuando escriba
         float q = a.getResources().getDisplayMetrics().density;
         LinearLayout v = new LinearLayout(a);
         v.setOrientation(LinearLayout.VERTICAL);
         v.setPadding((int) (20 * q), (int) (10 * q), (int) (20 * q), 0);
-        EditText e = new EditText(a);
+        e = new EditText(a);
         e.setHint("Ciudad, esquina o lugar");
         e.setTextSize(20);
         e.setSingleLine();
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         e.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        v.addView(e, new LinearLayout.LayoutParams(-1, (int) (56 * q)));
+        LinearLayout arriba = new LinearLayout(a);
+        arriba.addView(e, new LinearLayout.LayoutParams(0, (int) (56 * q), 1));
+        if (dictar != null) {
+            ImageView mic = new ImageView(a);
+            mic.setImageDrawable(new Contorno(31));
+            mic.setContentDescription("Decir el destino");
+            mic.setPadding((int) (12 * q), (int) (9 * q), (int) (12 * q), (int) (9 * q));
+            mic.setOnClickListener(z -> {
+                d.dismiss();
+                dictar.run();
+            });
+            arriba.addView(mic, new LinearLayout.LayoutParams((int) (64 * q), (int) (56 * q)));
+        }
+        v.addView(arriba);
         nada = new TextView(a);
         nada.setTextSize(16);
         nada.setTextColor(0xFFBDB8AC);
@@ -162,6 +183,38 @@ final class Destinos {
         filas.notifyDataSetChanged();
         nada.setText(vacio);
         nada.setVisibility(l.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    interface PorVoz { void ir(Buscador.Lugar l); }
+
+    /**
+     * Con lo que entendió el micrófono, de la más probable a la menos. Si hay un solo lugar posible, directo; si no,
+     * muestra la lista para elegir.
+     */
+    void porVoz(List<String> dichas, PorVoz seguro) {
+        List<String> l = new ArrayList<>();
+        for (String s : dichas) {
+            String t = Buscador.pedido(s);
+            if (!t.isEmpty() && !l.contains(t)) l.add(t);
+            String u = t.replaceAll("(?i) (?:de|del) (?:la |los |las )?", " "); // "aeropuerto de Rosario"
+            if (!u.equals(t) && !l.contains(u)) l.add(u);
+        }
+        if (l.isEmpty()) return;
+        Log.i("Destino", "dicho: " + l);
+        for (String t : l) for (Buscador.Lugar g : leer("guardados", "guardado")) if (Buscador.llano(g.nombre).equals(Buscador.llano(t))) { seguro.ir(g); return; }
+        probar(l, 0, seguro);
+    }
+
+    private void probar(List<String> l, int i, PorVoz seguro) {
+        String t = l.get(i);
+        n.buscar(t, x, y, (r, fallo) -> {
+            if (r.isEmpty() && i + 1 < l.size()) { probar(l, i + 1, seguro); return; }
+            String k = Buscador.llano(t);
+            boolean primero = !r.isEmpty() && Buscador.llano(r.get(0).nombre).equals(k), otro = r.size() > 1 && Buscador.llano(r.get(1).nombre).equals(k);
+            if (r.size() == 1 || primero && !otro) { seguro.ir(r.get(0)); return; }
+            mostrar();
+            e.setText(r.isEmpty() ? l.get(0) : t); // al escribirlo, busca solo
+        });
     }
 
     private void buscar(String s) {
@@ -278,6 +331,21 @@ final class Destinos {
             return;
         }
         datos.edit().putString(clave, j.toString()).apply();
+    }
+
+    /** El nombre del lugar guardado que está a menos de 150 metros, o vacío. */
+    static String cercaDe(SharedPreferences datos, double lat, double lon) {
+        try {
+            JSONArray j = new JSONArray(datos.getString("guardados", "[]"));
+            for (int i = 0; i < j.length(); i++) {
+                JSONObject o = j.getJSONObject(i);
+                double my = (o.getDouble("y") - (lat + 90) * Mapa.UNI) * Guia.KY, mx = (o.getDouble("x") - (lon + 180) * Mapa.UNI) * 111320 / Mapa.UNI * Math.cos(Math.toRadians(lat));
+                if (Math.hypot(mx, my) < 150) return o.getString("nombre");
+            }
+        } catch (JSONException e) {
+            return "";
+        }
+        return "";
     }
 
     private static boolean mismo(Buscador.Lugar a, Buscador.Lugar b) { return Math.abs(a.x - b.x) < 60 && Math.abs(a.y - b.y) < 60; }

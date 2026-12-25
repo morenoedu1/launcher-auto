@@ -45,6 +45,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.io.IOException;
 import ar.launcherauto.motor.Estilo;
+import android.speech.RecognizerIntent;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
+import java.util.Calendar;
+import ar.launcherauto.motor.Viajes;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 
@@ -290,7 +296,11 @@ Locale ar = new Locale("es", "AR");
     private void tocado(int i, boolean largo) {
         if (i == Motor.AJUSTES) { ajustes(); return; }
         if (i == Motor.RADARES) { cambiarRadares(); return; }
-        if (i == Motor.DESTINO) { destino(); return; }
+        if (i == Motor.DESTINO) {
+            if (largo) escucharDestino();
+            else destino();
+            return;
+        }
         if (i == Motor.SILENCIO) { silencio(); return; }
         if (i > Motor.AJUSTES) {
             if (i != Motor.CANCION) musica.tecla(i == Motor.ANTERIOR ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : i == Motor.PAUSA ? KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE : KeyEvent.KEYCODE_MEDIA_NEXT);
@@ -419,11 +429,45 @@ Locale ar = new Locale("es", "AR");
 
     private void pedirDestino() {
         if (motor.aviso != null) return;
-        AlertDialog d = new Destinos(this, navegacion, datos, guia.x, guia.y, this::calcular).mostrar();
-        d.setOnDismissListener(x -> pantallaCompleta());
+        Destinos l = new Destinos(this, navegacion, datos, guia.x, guia.y, this::calcular);
+        l.dictar = this::escucharDestino;
+        l.mostrar().setOnDismissListener(x -> pantallaCompleta());
     }
 
-    private void calcular(Buscador.Lugar l) {
+    private static final int DICTADO = 7;
+
+    /** Abre el micrófono de Google (o el que tenga el equipo). */
+    private void escucharDestino() {
+        if (motor.aviso != null) return;
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR").putExtra(RecognizerIntent.EXTRA_PROMPT, "¿A dónde vamos?").putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        try {
+            startActivityForResult(i, DICTADO);
+        } catch (RuntimeException e) { // ActivityNotFoundException o sin permiso
+            Log.w("Destino", e);
+            mostrar(new AlertDialog.Builder(this).setTitle("Este equipo no tiene dictado").setMessage("Hace falta la aplicación de Google. Instalala o actualizala desde Play Store, y probá de nuevo.").setPositiveButton("Listo", null));
+        }
+    }
+
+    @Override protected void onActivityResult(int que, int como, Intent i) {
+        super.onActivityResult(que, como, i);
+        if (que != DICTADO) return;
+        pantallaCompleta();
+        List<String> l = i == null ? null : i.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (como != RESULT_OK || l == null || l.isEmpty()) {
+            if (como != RESULT_CANCELED) Toast.makeText(this, motor.internet ? "No te entendí. Probá de nuevo." : "El dictado necesita internet", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (navegacion.nav != null) terminarCamino();
+        Destinos d = new Destinos(this, navegacion, datos, guia.x, guia.y, this::calcular);
+        d.dictar = this::escucharDestino;
+        d.porVoz(l, x -> calcular(x, true));
+    }
+
+    private void calcular(Buscador.Lugar l) { calcular(l, false); }
+
+    /** Si se pidió por voz, arranca solo a los ocho segundos: se puede cancelar. */
+    private void calcular(Buscador.Lugar l, boolean solo) {
         if (Math.hypot((l.x - guia.x) * guia.kx(), (l.y - guia.y) * Guia.KY) < 40) {
             Toast.makeText(this, "Ya estás ahí: " + l.nombre, Toast.LENGTH_LONG).show();
             return;
@@ -439,10 +483,83 @@ Locale ar = new Locale("es", "AR");
             int m = (int) Math.round(r.tiempo() / 60);
             String t = (r.largo() < 1000 ? Math.round(r.largo() / 10) * 10 + " metros" : String.format(Locale.GERMANY, r.largo() < 20000 ? "%.1f km" : "%.0f km", r.largo() / 1000)) + ", unos " + (m >= 60 ? m / 60 + " h " + m % 60 + " min" : Math.max(1, m) + " minutos") + ".";
             int q = enElCamino(r);
-            mostrar(new AlertDialog.Builder(this).setTitle(l.nombre).setMessage(t + (q == 0 ? "" : q == 1 ? "\nHay un radar o cámara en el camino." : "\nHay " + q + " radares o cámaras en el camino.")
+            AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(l.nombre).setMessage(t + (q == 0 ? "" : q == 1 ? "\nHay un radar o cámara en el camino." : "\nHay " + q + " radares o cámaras en el camino.")
                     + "\n\nEl mapa no sabe de cortes ni de tránsito: mandan los carteles.")
-                    .setPositiveButton("Empezar", (d, w) -> empezar(r, l, false)).setNeutralButton("Simular", (d, w) -> empezar(r, l, true)).setNegativeButton("Cancelar", null));
+                    .setPositiveButton("Empezar", (d, w) -> empezar(r, l, false)).setNeutralButton("Simular", (d, w) -> empezar(r, l, true)).setNegativeButton("Cancelar", null);
+            if (!solo) { mostrar(b); return; }
+            AlertDialog a = b.create();
+            int[] faltan = {8};
+            Runnable cuenta = new Runnable() {
+                @Override public void run() {
+                    if (faltan[0] == 0) {
+                        a.dismiss();
+                        empezar(r, l, false);
+                        return;
+                    }
+                    a.getButton(AlertDialog.BUTTON_POSITIVE).setText("Empezar (" + faltan[0]-- + ")");
+                    reloj.postDelayed(this, 1000);
+                }
+            };
+            a.setOnDismissListener(d -> {
+                reloj.removeCallbacks(cuenta);
+                pantallaCompleta();
+            });
+            a.show();
+            cuenta.run();
         });
+    }
+
+    // ---- recorridos ----
+    private void recorridos() {
+        Recorridos g = Recorridos.de(this);
+        Viajes.Viaje ahora = g.actual();
+        List<Viajes.Viaje> l = g.todos();
+        List<Viajes.Viaje> sin = new ArrayList<>();
+        for (int i = l.size() - 1; i >= Math.max(0, l.size() - 200); i--) if (l.get(i).de.isEmpty() || l.get(i).a.isEmpty()) sin.add(l.get(i));
+        if (sin.isEmpty()) { mostrarRecorridos(ahora, l); return; }
+        for (Viajes.Viaje v : sin) {
+            v.de = Destinos.cercaDe(datos, v.lat0, v.lon0);
+            v.a = Destinos.cercaDe(datos, v.lat1, v.lon1);
+        }
+        navegacion.nombrar(sin, () -> {
+            if (g.todos().size() == l.size()) g.escribir(l);
+            if (!isFinishing()) mostrarRecorridos(ahora, l);
+        });
+    }
+
+    private void mostrarRecorridos(Viajes.Viaje ahora, List<Viajes.Viaje> l) {
+        Calendar c = Calendar.getInstance();
+        c.set(Calendar.HOUR_OF_DAY, 0);
+        c.set(Calendar.MINUTE, 0);
+        c.set(Calendar.SECOND, 0);
+        long hoy = c.getTimeInMillis();
+        c.set(Calendar.DAY_OF_MONTH, 1);
+        long mes = c.getTimeInMillis();
+        double kh = 0, km = 0, kt = 0;
+        List<Viajes.Viaje> todos = new ArrayList<>(l);
+        if (ahora != null) todos.add(ahora);
+        for (Viajes.Viaje v : todos) {
+            kt += v.metros;
+            if (v.ini >= mes) km += v.metros;
+            if (v.ini >= hoy) kh += v.metros;
+        }
+        SimpleDateFormat f = new SimpleDateFormat("EEE d 'de' MMM, HH:mm", new Locale("es", "AR"));
+        List<CharSequence> o = new ArrayList<>();
+        o.add("Hoy " + Motor.distancia(kh) + "  ·  este mes " + Motor.distancia(km) + "  ·  total " + Motor.distancia(kt));
+        for (int i = todos.size() - 1; i >= Math.max(0, todos.size() - 200); i--) {
+            Viajes.Viaje v = todos.get(i);
+            long m = Math.round((v.fin - v.ini) / 60000.);
+            String t = v == ahora ? "Viaje de ahora" : v.de.equals(v.a) ? "Vuelta por " + v.de : v.de + " → " + v.a;
+            SpannableString s = new SpannableString(t + "\n" + f.format(new Date(v.ini)) + "  ·  " + Motor.distancia(v.metros) + "  ·  " + (m >= 60 ? m / 60 + " h " + m % 60 + " min" : Math.max(1, m) + " min")
+                    + "  ·  promedio " + Math.round(v.andando > 0 ? v.metros / v.andando * 3.6 : 0) + ", máxima " + Math.round(v.max) + " km/h");
+            s.setSpan(new RelativeSizeSpan(.75f), t.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            o.add(s);
+        }
+        if (todos.isEmpty()) o.add("Todavía no hay ninguno. Se anotan solos cuando el auto se mueve con señal de GPS.");
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Recorridos").setItems(o.toArray(new CharSequence[0]), null).setPositiveButton("Listo", null);
+        if (!l.isEmpty()) b.setNeutralButton("Borrar todos", (d, w) -> mostrar(new AlertDialog.Builder(this).setTitle("¿Borrar los " + l.size() + " recorridos?").setMessage("No se pueden recuperar.").setNegativeButton("No", null)
+                .setPositiveButton("Borrar", (x, y) -> Recorridos.de(this).borrar())));
+        mostrar(b);
     }
 
     private void empezar(Ruta r, Buscador.Lugar l, boolean simulado) {
@@ -537,6 +654,7 @@ Locale ar = new Locale("es", "AR");
         o.put("Conectar la música", this::pedirMusica);
         o.put(guia.simula ? "Terminar la simulación" : "Simular un paseo", this::simular);
         o.put(nueva != null ? "Actualizar a la versión " + nueva.nombre : "Buscar actualización (tenés la " + Actualizador.actual(this) + ")", () -> buscarNueva(true, false));
+        o.put("Recorridos", this::recorridos);
         o.put("GPS y satélites", this::verGps);
         o.put("Temperatura de afuera", () -> {
             mostrar(new AlertDialog.Builder(this).setTitle("Temperatura de afuera").setMessage((temperatura.actual() == null ? "El launcher todavía no la recibió. Suele llegar cuando cambia, con el auto en marcha. Si no aparece, mandale a Claude una foto de esto:\n\n"
@@ -553,10 +671,13 @@ Locale ar = new Locale("es", "AR");
                     + (avisa ? "" : "\n\nLos avisos del launcher están apagados, así que ahora no se los pido al teléfono: así sigue avisando él.")).setPositiveButton("Listo", null));
         });
         o.put("Avisos de radares: " + (Locutor.radaresHablados(this) ? "con voz" : "sólo campanita"), () -> {
-            mostrar(new AlertDialog.Builder(this).setTitle("Avisos de radares").setSingleChoiceItems(new String[]{"Con voz", "Sólo campanita"}, Locutor.radaresHablados(this) ? 0 : 1, (x, q) -> {
-                datos.edit().putBoolean("radaresHablados", q == 0).apply();
-                Locutor.de(this).radar("Radar a 300 metros. Máxima 60. Bajá la velocidad.");
-            }).setPositiveButton("Listo", null));
+            String[] fuerzas = {"Normal", "Fuerte", "Muy fuerte"};
+            mostrar(new AlertDialog.Builder(this).setTitle("Avisos de radares").setItems(new String[]{"Avisar: " + (Locutor.radaresHablados(this) ? "con voz" : "sólo campanita"),
+                    "La música, mientras avisa: " + (Locutor.pausaMusica(this) ? "se pausa" : "baja"), "Volumen de la voz: " + fuerzas[Locutor.fuerza(this)].toLowerCase(Locale.ROOT)}, (y, w) -> {
+                if (w == 0) opcionRadares("Avisar", new String[]{"Con voz", "Sólo campanita"}, Locutor.radaresHablados(this) ? 0 : 1, q -> datos.edit().putBoolean("radaresHablados", q == 0).apply());
+                else if (w == 1) opcionRadares("La música, mientras avisa", new String[]{"Se pausa y sigue sola", "Sólo baja"}, Locutor.pausaMusica(this) ? 0 : 1, q -> datos.edit().putBoolean("radaresPausan", q == 0).apply());
+                else opcionRadares("Volumen de la voz", fuerzas, Locutor.fuerza(this), q -> datos.edit().putInt("radaresFuerza", q).apply());
+            }));
         });
         o.put("Acerca de", () -> {
             mostrar(new AlertDialog.Builder(this).setTitle("Acerca de").setMessage("Calles, edificios, lugares y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nVoz: Piper, es_AR daniela, sobre grabaciones de OpenSLR 61, con licencia CC BY-SA 4.0. Letras: Oxanium, DM Sans, Crimson Text y DejaVu, con licencias libres.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));
@@ -580,6 +701,14 @@ Locale ar = new Locale("es", "AR");
         });
         a.show();
         reloj.postDelayed(r, 1000);
+    }
+
+    /** Al elegir suena un aviso de muestra. */
+    private void opcionRadares(String titulo, String[] o, int actual, Boton r) {
+        mostrar(new AlertDialog.Builder(this).setTitle(titulo).setSingleChoiceItems(o, actual, (x, q) -> {
+            r.usar(q);
+            Locutor.de(this).radar("Radar a 300 metros. Máxima 60. Bajá la velocidad.");
+        }).setPositiveButton("Listo", null));
     }
 
     // ---- estilos ----
