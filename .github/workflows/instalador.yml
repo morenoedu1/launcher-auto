@@ -54,12 +54,35 @@ jobs:
         with:
           path: app/src/main/assets/calles.bin
           key: mapa-${{ hashFiles('herramientas/armar_mapa.py') }}
+      - name: Buscar los peajes y la superficie de los caminos
+        id: caminos
+        uses: actions/cache/restore@v4
+        with:
+          path: app/src/main/assets/caminos.bin
+          key: caminos-${{ hashFiles('herramientas/armar_superficie.py') }}
+      - name: Armar los peajes y la superficie de los caminos
+        if: steps.caminos.outputs.cache-hit != 'true'
+        run: |
+          which osmium || (sudo apt-get update -q && sudo apt-get install -yq osmium-tool)
+          pip install --break-system-packages -q osmium numpy
+          curl -fsSL --retry 3 -o ar.osm.pbf https://download.geofabrik.de/south-america/argentina-latest.osm.pbf
+          osmium tags-filter ar.osm.pbf w/highway n/barrier=toll_booth n/highway=toll_gantry,toll_booth -o caminos.osm.pbf
+          python3 herramientas/armar_superficie.py caminos.osm.pbf app/src/main/assets/caminos.bin
+          rm ar.osm.pbf caminos.osm.pbf
+          ls -l app/src/main/assets/caminos.bin
+      - name: Guardar los peajes y la superficie
+        if: steps.caminos.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/src/main/assets/caminos.bin
+          key: caminos-${{ hashFiles('herramientas/armar_superficie.py') }}
       - name: Buscar las voces ya grabadas
         id: voces
         uses: actions/cache/restore@v4
         with:
           path: app/src/main/assets/voz
           key: voces-${{ hashFiles('herramientas/voces.py') }}
+          restore-keys: voces-
       - name: Grabar las indicaciones
         if: steps.voces.outputs.cache-hit != 'true'
         run: |
@@ -81,6 +104,7 @@ jobs:
           cd app/src/main/assets/voz
           for m in $(seq 50 50 500); do test -s radar_$m.ogg; test -s camara_$m.ogg; done
           for m in $(seq 20 10 130); do test -s maxima_$m.ogg; done
+          for m in asfalto tierra dudoso peajes radares; do test -s camino_$m.ogg; done
           test -s baja.ogg; test -s prendidos.ogg; ls | wc -l
       - name: Anotar la versión del mapa y traer la letra técnica
         run: |
@@ -95,7 +119,7 @@ jobs:
         run: |
           mkdir -p /tmp/clases /tmp/vista
           javac -d /tmp/clases app/src/main/java/ar/launcherauto/motor/*.java herramientas/prueba/*.java
-          java -Xmx220m -cp /tmp/clases PruebaRutas app/src/main/assets/calles.bin | tee /tmp/vista/viajes.txt
+          java -Xmx220m -cp /tmp/clases PruebaRutas app/src/main/assets/calles.bin app/src/main/assets/caminos.bin | tee /tmp/vista/viajes.txt
           java -Djava.awt.headless=true -cp /tmp/clases Prueba app/src/main/assets/calles.bin /tmp/vista \
             -33.7456 -61.9688 75 -33.7700 -61.9400 60 -34.6037 -58.3816 60 | tee /tmp/vista/recorrido.txt
       - name: Armar el instalador

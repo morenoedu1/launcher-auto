@@ -6,7 +6,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -20,6 +22,7 @@ import ar.launcherauto.motor.Navegador;
 import ar.launcherauto.motor.Paquete;
 import ar.launcherauto.motor.Red;
 import ar.launcherauto.motor.Ruta;
+import ar.launcherauto.motor.Superficie;
 import ar.launcherauto.motor.Viajes;
 
 /** El recorrido en marcha. Sigue aunque haya otra app adelante, porque recibe el GPS del servicio. */
@@ -109,11 +112,31 @@ final class Navegacion {
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.w("Destino", e);
             }
-            if (o != null) o.destino = nombre;
+            if (o != null) {
+                o.destino = nombre;
+                o.detalle = mirar(o);
+            }
             Ruta f = o;
             h.post(() -> r.camino(f));
         });
     }
+
+    private Superficie superficie;
+
+    private Superficie.Detalle mirar(Ruta r) {
+        try {
+            if (superficie == null) try (InputStream i = new BufferedInputStream(c.getAssets().open("caminos.bin"))) { superficie = new Superficie(i); }
+            Superficie.Detalle d = superficie.mirar(r);
+            Log.i("Destino", "asfalto " + Math.round(d.asfalto) + " m, tierra " + Math.round(d.metros(d.tierra)) + " m, sin datos " + Math.round(d.metros(d.dudosos)) + " m, peajes " + d.peajes.size());
+            return d;
+        } catch (IOException | RuntimeException e) {
+            Log.w("Destino", e);
+            return null;
+        }
+    }
+
+    /** Cuenta en voz alta cómo es el camino. */
+    void contar(Superficie.Detalle d, boolean radares) { if (d != null) locutor.indicar(d.frases(radares)); }
 
     void empezar(Ruta r, double ax, double ay, boolean simulado) {
         dx = ax;

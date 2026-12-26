@@ -74,10 +74,10 @@ final class Locutor {
 
     static boolean radaresHablados(Context c) { return c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean("radaresHablados", true); }
 
-    /** Android no deja elegir cuánto baja la música: o la baja él, o se pausa y sigue sola al terminar. */
+    /** Para los avisos y las indicaciones. Android no deja elegir cuánto baja la música: o la baja él, o se pausa y sigue sola al terminar. */
     static boolean pausaMusica(Context c) { return c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean("radaresPausan", true); }
 
-    /** Cuánto más fuerte que lo normal habla el aviso de radares: 0, 1 o 2. */
+    /** Cuánto más fuerte que lo normal habla: 0, 1 o 2. Vale para los radares, y para las indicaciones si están en alto. */
     static int fuerza(Context c) { return Math.max(0, Math.min(2, c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("radaresFuerza", 1))); }
 
     private void pedir(AudioFocusRequest r) {
@@ -137,7 +137,12 @@ final class Locutor {
     }
 
     private void empezar() {
-        if (ahora == null) seguir();
+        if (ahora != null) return;
+        // a la música le lleva un instante callarse: sin esta espera se pierde la primera palabra
+        if (tengo == null && !cola.isEmpty() && cola.peek().tipo == VIAJE && pausaMusica(c)) {
+            pedir(pausa);
+            h.postDelayed(() -> { if (ahora == null) seguir(); }, 350);
+        } else seguir();
     }
 
     private void seguir() {
@@ -146,7 +151,7 @@ final class Locutor {
             soltar();
             return;
         }
-        pedir(f.tipo == RADAR && pausaMusica(c) ? pausa : foco);
+        pedir(pausaMusica(c) ? pausa : foco);
         MediaPlayer n = new MediaPlayer();
         m = n;
         try (AssetFileDescriptor a = c.getAssets().openFd(f.archivo)) {
@@ -154,7 +159,7 @@ final class Locutor {
             n.setDataSource(a.getFileDescriptor(), a.getStartOffset(), a.getLength());
             float v = f.tipo == RADAR ? 1 : VOLUMENES[volumen(c)];
             n.setVolume(v, v);
-            if (f.tipo == RADAR && f.archivo.startsWith("voz/") && fuerza(c) > 0) reforzar(n);
+            if (v == 1 && f.archivo.startsWith("voz/") && fuerza(c) > 0) reforzar(n);
             n.setOnCompletionListener(x -> {
                 x.release();
                 soltarRefuerzo();

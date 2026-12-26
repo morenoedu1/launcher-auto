@@ -483,7 +483,8 @@ Locale ar = new Locale("es", "AR");
             int m = (int) Math.round(r.tiempo() / 60);
             String t = (r.largo() < 1000 ? Math.round(r.largo() / 10) * 10 + " metros" : String.format(Locale.GERMANY, r.largo() < 20000 ? "%.1f km" : "%.0f km", r.largo() / 1000)) + ", unos " + (m >= 60 ? m / 60 + " h " + m % 60 + " min" : Math.max(1, m) + " minutos") + ".";
             int q = enElCamino(r);
-            AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(l.nombre).setMessage(t + (q == 0 ? "" : q == 1 ? "\nHay un radar o cámara en el camino." : "\nHay " + q + " radares o cámaras en el camino.")
+            navegacion.contar(r.detalle, q > 0);
+            AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(l.nombre).setMessage(t + (r.detalle == null ? "" : "\n\n" + r.detalle.texto()) + (q == 0 ? "\nRadares: no figura ninguno." : "\nRadares o cámaras: " + q + ".")
                     + "\n\nEl mapa no sabe de cortes ni de tránsito: mandan los carteles.")
                     .setPositiveButton("Empezar", (d, w) -> empezar(r, l, false)).setNeutralButton("Simular", (d, w) -> empezar(r, l, true)).setNegativeButton("Cancelar", null);
             if (!solo) { mostrar(b); return; }
@@ -673,9 +674,9 @@ Locale ar = new Locale("es", "AR");
         o.put("Avisos de radares: " + (Locutor.radaresHablados(this) ? "con voz" : "sólo campanita"), () -> {
             String[] fuerzas = {"Normal", "Fuerte", "Muy fuerte"};
             mostrar(new AlertDialog.Builder(this).setTitle("Avisos de radares").setItems(new String[]{"Avisar: " + (Locutor.radaresHablados(this) ? "con voz" : "sólo campanita"),
-                    "La música, mientras avisa: " + (Locutor.pausaMusica(this) ? "se pausa" : "baja"), "Volumen de la voz: " + fuerzas[Locutor.fuerza(this)].toLowerCase(Locale.ROOT)}, (y, w) -> {
+                    "La música, mientras habla: " + (Locutor.pausaMusica(this) ? "se pausa" : "baja"), "Volumen de la voz: " + fuerzas[Locutor.fuerza(this)].toLowerCase(Locale.ROOT)}, (y, w) -> {
                 if (w == 0) opcionRadares("Avisar", new String[]{"Con voz", "Sólo campanita"}, Locutor.radaresHablados(this) ? 0 : 1, q -> datos.edit().putBoolean("radaresHablados", q == 0).apply());
-                else if (w == 1) opcionRadares("La música, mientras avisa", new String[]{"Se pausa y sigue sola", "Sólo baja"}, Locutor.pausaMusica(this) ? 0 : 1, q -> datos.edit().putBoolean("radaresPausan", q == 0).apply());
+                else if (w == 1) opcionRadares("La música, mientras habla", new String[]{"Se pausa y sigue sola", "Sólo baja"}, Locutor.pausaMusica(this) ? 0 : 1, q -> datos.edit().putBoolean("radaresPausan", q == 0).apply());
                 else opcionRadares("Volumen de la voz", fuerzas, Locutor.fuerza(this), q -> datos.edit().putInt("radaresFuerza", q).apply());
             }));
         });

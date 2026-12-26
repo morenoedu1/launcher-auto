@@ -21,6 +21,8 @@ public final class Ruta {
     public Calle[] calle;
     public final List<Maniobra> maniobras = new ArrayList<>();
     public String destino = "";
+    /** De qué es el camino; null si no se pudo mirar. */
+    public Superficie.Detalle detalle;
 
     public double largo() { return metros[metros.length - 1]; }
     public double tiempo() { return segundos[segundos.length - 1]; }
@@ -33,15 +35,18 @@ public final class Ruta {
     }
 
     /** Si el camino pasa a menos de esos metros de un punto. */
-    public boolean cerca(double px, double py, double m) {
+    public boolean cerca(double px, double py, double m) { return donde(px, py, m) >= 0; }
+
+    /** A cuántos metros de la salida pasa cerca de un punto, o -1. */
+    public double donde(double px, double py, double m) {
         double k = Red.kx(py), lx = m / k, ly = m / Guia.KY;
         for (int i = 1; i < x.length; i++) {
             if (Math.max(x[i - 1], x[i]) < px - lx || Math.min(x[i - 1], x[i]) > px + lx || Math.max(y[i - 1], y[i]) < py - ly || Math.min(y[i - 1], y[i]) > py + ly) continue;
             double ax = (x[i - 1] - px) * k, ay = (y[i - 1] - py) * Guia.KY, dx = (x[i] - x[i - 1]) * k, dy = (y[i] - y[i - 1]) * Guia.KY, l = dx * dx + dy * dy;
             double u = l == 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l));
-            if (Math.hypot(ax + u * dx, ay + u * dy) < m) return true;
+            if (Math.hypot(ax + u * dx, ay + u * dy) < m) return metros[i - 1] + u * (metros[i] - metros[i - 1]);
         }
-        return false;
+        return -1;
     }
 
     /** {x, y, rumbo} a esos metros. */

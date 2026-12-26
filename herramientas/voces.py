@@ -1,7 +1,9 @@
 """Graba las indicaciones con Piper (voz argentina). Uso: voces.py modelo.onnx carpeta
 
+Sólo graba las que faltan: para cambiar una que ya está, hay que darle otro nombre.
 De cada frase hace varias tomas, las escucha con Whisper y se queda con la que mejor se entiende."""
 import difflib
+import os
 import re
 import subprocess
 import sys
@@ -40,6 +42,12 @@ FRASES = {
     "destino": ["Está tu destino.", "Llegás a destino.", "Llegamos a destino."],
     **{f"rotonda_{i + 1}": [f"En la rotonda, tomá la {n} salida.", f"Tomá la {n} salida de la rotonda.", f"Rotonda, {n} salida."]
        for i, n in enumerate(("primera", "segunda", "tercera", "cuarta", "quinta", "sexta"))},
+    # cómo es el camino, antes de salir
+    "camino_asfalto": ["El camino es todo de asfalto.", "Es todo asfalto."],
+    "camino_tierra": ["Atención, el camino tiene partes de tierra.", "Atención, hay partes de tierra en el camino."],
+    "camino_dudoso": ["Atención, puede haber partes de tierra.", "Puede haber partes de tierra en el camino."],
+    "camino_peajes": ["Hay peajes en el camino.", "También hay peajes."],
+    "camino_radares": ["Hay radares en el camino.", "También hay radares en el camino.", "Y también hay radares."],
     # avisos de radares
     "prendidos": ["Avisos de radares prendidos.", "Avisos de radar prendidos.", "Radares prendidos."],
     "baja": ["Bajá la velocidad."],
@@ -61,6 +69,8 @@ if __name__ == "__main__":
     voz = PiperVoice.load(sys.argv[1])
     oido = whisper.load_model("small")
     for n, textos in FRASES.items():
+        if os.path.exists(f"{sys.argv[2]}/{n}.ogg"):
+            continue
         mejor = -1
         for toma in range(24):
             t = textos[toma % len(textos)]

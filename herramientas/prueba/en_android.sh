@@ -124,12 +124,12 @@ adb shell input tap $(sed -n 5p /tmp/toques); sleep 3
 adb shell input tap 512 100; sleep 1; adb shell input text rosario; sleep 8
 adb exec-out screencap -p > $V/android-destinos.png
 adb logcat -d -s Destino
-toca 'Rosario&'; sleep 8
+toca 'Rosario&'; sleep 2; adb shell dumpsys audio | grep -m3 -i 'ar.launcherauto.*GAIN' || true; sleep 6
 adb exec-out screencap -p > $V/android-camino.png
 toca '[Ss](?:imular|IMULAR)"'; sleep 25
 adb exec-out screencap -p > $V/android-viaje.png
 adb logcat -d -s Destino Indicaciones | tee $V/viaje.txt
-grep -q "empezamos" $V/viaje.txt; ! grep -q "No sonó" $V/viaje.txt
+grep -q "asfalto [0-9]* m, tierra" $V/viaje.txt; grep -q "Indicaciones: camino_" $V/viaje.txt; grep -q "empezamos" $V/viaje.txt; ! grep -q "No sonó" $V/viaje.txt
 adb shell dumpsys activity services ar.launcherauto | grep -m1 "isForeground=true"
 echo "pedidos con avisos prendidos: $ANTES, después de apagarlos: $(pedidos)"; [ "$(pedidos)" -eq "$ANTES" ]
 adb shell input tap $(sed -n 4p /tmp/toques); sleep 8
