@@ -1,0 +1,8 @@
+--------- beginning of main
+--------- beginning of system
+12-26 00:56:14.393  3582  3582 I Radares : 1390 radares cargados
+12-26 00:56:35.675  3582  3582 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+12-26 00:56:35.676  3582  3582 I Radares : alarma: pasado de velocidad
+12-26 00:56:44.677  3582  3582 I Radares : aviso: Radar a 300 metros. Máxima 60. Bajá la velocidad.
+12-26 00:56:55.678  3582  3582 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
+12-26 00:56:58.679  3582  3582 I Radares : alarma: fin

@@ -1,0 +1,9 @@
+Total frames rendered: 1263
+Janky frames: 1020 (80.76%)
+50th percentile: 28ms
+90th percentile: 38ms
+Panorámico: 50th percentile: 14ms 90th percentile: 20ms 
+Noche: 50th percentile: 15ms 90th percentile: 19ms 
+Gran turismo: 50th percentile: 12ms 90th percentile: 19ms 
+Cuero acolchado: 50th percentile: 12ms 90th percentile: 15ms 
+Aluminio: 50th percentile: 13ms 90th percentile: 18ms 

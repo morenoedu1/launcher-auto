@@ -1,0 +1,10 @@
+--------- beginning of main
+--------- beginning of system
+12-26 00:55:11.177  3582  3582 I Antena  : prendida, cada 0 ms
+12-26 00:55:11.211  3582  3582 I Antena  : señal a los 0 s, con 0 satélites
+12-26 00:57:09.707  4048  4048 I Antena  : prendida, cada 0 ms
+12-26 00:57:11.026  4048  4048 I Antena  : señal a los 1 s, con 0 satélites
+12-26 00:57:35.643  4220  4220 I Antena  : prendida, cada 0 ms
+12-26 00:57:37.079  4220  4220 I Antena  : señal a los 1 s, con 0 satélites
+12-26 00:57:49.702  4296  4296 I Antena  : prendida, cada 0 ms
+12-26 00:57:50.998  4296  4296 I Antena  : señal a los 1 s, con 0 satélites

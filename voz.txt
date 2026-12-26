@@ -1,0 +1,8 @@
+12-26 00:58:57.383  4296  4478 I Destino : búsqueda: 0 en 195 ms
+12-26 00:59:02.748  4296  4478 I Destino : búsqueda: 25 en 164 ms
+12-26 00:59:12.596  4296  4478 I Destino : 161413 m en 137 ms
+12-26 00:59:24.928  4296  4296 I Indicaciones: empezamos
+12-26 01:01:42.926  5353  5353 I Destino : dicho: [casa]
+12-26 01:01:43.039  5353  5489 I Destino : 2615 m en 66 ms
+12-26 01:01:54.803  5353  5353 I Indicaciones: recalculando
+12-26 01:01:54.810  5353  5489 I Destino : 2615 m en 7 ms

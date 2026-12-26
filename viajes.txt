@@ -1,0 +1,163 @@
+
+== Venado, centro a Ruta 8: 3.3 km, 0 h 05 en 0.1 s
+  km    0.33  doblá a la izquierda: Belgrano
+  km    0.45  doblá a la derecha: Marconi
+  km    2.78  doblá a la izquierda: Roberto Cavanagh
+  km    3.28  llegás
+  4 maniobras. Memoria: 22 MB
+
+== Venado a Rosario: 169.0 km, 1 h 48 en 0.1 s
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 1: Ruta Nacional 33
+  km   93.33  rotonda, salida 2: Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina
+  km  153.83  mantenete a la derecha: Av. Manuel Belgrano
+  km  153.95  mantenete a la izquierda: Ruta Nacional 33
+  km  156.14  rotonda, salida 2: Av. José de San Martín
+  km  164.98  doblá a la izquierda: Av. Francia
+  km  165.37  doblá a la derecha: Av. Carlos Pellegrini
+  km  166.52  rotonda, salida 3: Bv. Nicasio Oroño
+  km  167.23  doblá a la derecha: Mendoza
+  km  168.53  doblá a la izquierda: Bartolomé Mitre
+  km  169.04  llegás
+  16 maniobras. Memoria: 24 MB
+
+== Venado a Córdoba: 445.7 km, 4 h 23 en 0.1 s
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 2: Ruta Nacional 8
+  km  134.11  rotonda, salida 2: Ruta Nacional 8
+  km  229.57  mantenete a la derecha: Ruta Nacional 36
+  km  237.92  rotonda, salida 2: Ruta Nacional 36 (Oeste)
+  km  240.06  rotonda, salida 1: Autovía Córdoba - Río Cuarto
+  km  246.52  mantenete a la derecha: Autovía Córdoba - Río Cuarto
+  km  363.01  mantenete a la derecha: Autovía Córdoba - Río Cuarto
+  km  441.50  rotonda, salida 1: Av. Vélez Sarsfield
+  km  443.53  rotonda, salida 1: Av. Ambrosio Olmos
+  km  444.14  mantenete a la izquierda: Buenos Aires
+  km  445.66  doblá a la izquierda: San Jerónimo
+  km  445.73  llegás
+  17 maniobras. Memoria: 32 MB
+
+== Venado a Buenos Aires: 370.3 km, 3 h 35 en 0.1 s
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    1.11  doblá a la izquierda: Bv. 12 de Octubre
+  km   62.07  mantenete a la izquierda: Ruta Nacional 8
+  km   64.93  rotonda, salida 1: Ruta Nacional 8
+  km   73.27  mantenete a la derecha: Ruta Nacional 8
+  km   90.87  rotonda, salida 1: Ruta Nacional 8
+  km   94.55  rotonda, salida 2: Ruta Nacional 8
+  km  142.71  mantenete a la izquierda: Ruta Nacional 8
+  km  195.36  mantenete a la izquierda: Autopista Ruta Nacional 8
+  km  251.35  mantenete a la izquierda: Ruta Nacional 8
+  km  289.45  mantenete a la izquierda: Ruta Nacional 8
+  km  320.60  mantenete a la izquierda: Acceso Norte Ramal Pilar
+  km  347.59  mantenete a la izquierda: Acceso Norte
+  km  354.94  mantenete a la derecha: Av. Gral. Paz
+  km  355.20  mantenete a la izquierda: Av. Gral. Paz
+  km  355.72  mantenete a la derecha: Av. Gral. Paz
+  km  358.11  mantenete a la derecha: Av. Gral. Paz
+  km  370.12  mantenete a la izquierda: Av. Corrientes
+  km  370.23  doblá a la izquierda: Av. Corrientes
+  km  370.26  llegás
+  21 maniobras. Memoria: 28 MB
+
+== Venado a Bariloche: 1445.3 km, 13 h 56 en 0.1 s
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 3: Ruta Nacional 33
+  km   99.96  rotonda, salida 2: Ruta Nacional 33
+  km  314.37  rotonda, salida 1: Ruta Nacional 5
+  km  471.90  doblá a la izquierda: Av. Circunvalación Santiago Marzo
+  km  475.27  rotonda, salida 4: Av. Juan Manuel de Rosas
+  km  548.76  mantenete a la derecha: Ruta Nacional 152
+  km  577.47  rotonda, salida 2: Ruta Nacional 152
+  km  866.57  mantenete a la izquierda: Ruta Provincial 20
+  km  866.61  mantenete a la izquierda: Ruta Nacional 151
+  km 1313.41  mantenete a la izquierda: Ruta Nacional 237
+  km 1437.44  rotonda, salida 1: Av. Comandante Luis Piedrabuena
+  km 1441.87  rotonda, salida 2: Av. 12 de Octubre
+  km 1442.77  rotonda, salida 3: Av. 12 de Octubre
+  km 1445.00  doblá a la izquierda: Puerto San Carlos
+  km 1445.09  doblá a la derecha: Eduardo May
+  km 1445.23  doblá a la izquierda: Paseo de la Ciencia "Doctor José Antonio Balseiro"
+  km 1445.25  llegás
+  33 maniobras. Memoria: 51 MB
+
+== Venado a Rufino: 100.7 km, 1 h 03 en 0.0 s
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 3: Ruta Nacional 33
+  km   98.08  mantenete a la derecha: Pte. Juan Domingo Perón
+  km  100.30  doblá a la izquierda: Hipólito Yrigoyen
+  km  100.70  llegás
+  9 maniobras. Memoria: 24 MB
+
+¿rosario? 289 ms
+  Rosario (149 km)
+  Rosario del Tala (309 km)
+  Rosario de la Frontera (925 km)
+  Rosario de Lerma (1030 km)
+  Rosario (Barrio de Rafaela · 281 km)
+
+¿belgrano y san martin? 58 ms
+  Belgrano (No encontré esa esquina · calle de Venado Tuerto)
+  San Martín (No encontré esa esquina · calle de Venado Tuerto)
+
+¿moreno y maipu? 49 ms
+  Moreno y Maipú (Esquina · Venado Tuerto · 250 m)
+
+¿san martin y cordoba, rosario? 71 ms
+  Peatonal San Martín y Peatonal Córdoba (Esquina · Rosario · 152 km)
+
+¿castelli 850? 32 ms
+  Castelli (Calle · Venado Tuerto · 350 m · sin la altura exacta)
+
+¿ypf? 157 ms
+  YPF (Estación de servicio · Venado Tuerto · 950 m)
+  YPF (Estación de servicio · Venado Tuerto · 1,4 km)
+  YPF (Estación de servicio · Venado Tuerto · 3,4 km)
+  YPF (Barrio de Rauch · 424 km)
+  YPF (Barrio de Ingeniero White · 556 km)
+
+¿hospital? 42 ms
+  Hospital Alejandro Gutierrez (Hospital · Venado Tuerto · 1,2 km)
+  Hospital (Barrio de Rufino · 90 km)
+  Cruz Roja (Hospital · Venado Tuerto · 400 m)
+  Hospital Doctor Alejandro Gutierrez (Hospital · Venado Tuerto · 1,9 km)
+  Hospital (Barrio de Hernando · 220 km)
+
+¿kartodromo? 21 ms
+  Kartódromo (Club · Venado Tuerto · 2,7 km)
+  Kartodromo Aníbal Martini (Circuito · Hughes · 58 km)
+  Kartódromo Colonia El Rincón (Club · Salto · 170 km)
+  Kartódromo Asfaltado 'Enrique P. Grossi' (Circuito · Chacabuco · 172 km)
+
+¿aeropuerto rosario? 188 ms
+  Unidad Operacional Aeropuerto de Rosario (Policía · Funes · 143 km)
+  Aeropuerto Internacional Rosario (Aeropuerto · Funes · 144 km)
+  Aero Club Rosario del Tala (Aeropuerto · Rosario del Tala · 303 km)
+  Aeródromo Rosario De La Frontera (Aeropuerto · Rosario de la Frontera · 922 km)
+
+¿mar del plata? 34 ms
+  Mar del Plata (616 km)
+  Mar del Plata (Barrio de Coronel Suárez · 410 km)
+  Mar del Plata (Barrio de Caleta Olivia · 1480 km)
+  Mar del Plata (Restaurante · Brandsen · 378 km)
+  Barrio Mar del Plata (781 km)
+
+¿obelisco? 32 ms
+  Obelisco (Atracción · Buenos Aires · 344 km)

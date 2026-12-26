@@ -1,0 +1,11 @@
+--------- beginning of main
+--------- beginning of system
+12-26 00:56:35.676  3582  3582 I Indicaciones: radar: radar_500 maxima_60 baja
+12-26 00:56:44.677  3582  3582 I Indicaciones: radar: radar_300 maxima_60 baja
+12-26 00:56:55.679  3582  3582 I Indicaciones: radar: baja maxima_60 radar_50
+12-26 00:58:18.376  4296  4478 I Destino : búsqueda: 0 en 434 ms
+12-26 00:58:43.005  4296  4478 I Destino : 2615 m en 36 ms
+12-26 00:58:57.383  4296  4478 I Destino : búsqueda: 0 en 195 ms
+12-26 00:59:02.748  4296  4478 I Destino : búsqueda: 25 en 164 ms
+12-26 00:59:12.596  4296  4478 I Destino : 161413 m en 137 ms
+12-26 00:59:24.928  4296  4296 I Indicaciones: empezamos

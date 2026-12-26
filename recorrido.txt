@@ -1,0 +1,12 @@
+Recorrido > Moreno
+    1 m: [empezamos, en_200, izquierda]
+    166 m: [izquierda] > 25 de Mayo
+    227 m: [en_200, izquierda]
+    401 m: [izquierda, y_despues, derecha] > Belgrano
+    461 m: [en_100, derecha]
+    514 m: [derecha] > Marconi
+18.5 ms por cuadro
+Recorrido > Fortín El Zapallar > Av. Eva Duarte
+7.0 ms por cuadro
+Recorrido > Av. Corrientes
+18.4 ms por cuadro
