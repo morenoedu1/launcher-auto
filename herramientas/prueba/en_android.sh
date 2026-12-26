@@ -170,7 +170,7 @@ adb exec-out screencap -p > $V/android-musica-sigue.png
 adb logcat -d -s Musica
 adb shell dumpsys media_session | grep -A12 "ar.musicaprueba" | grep -q "state=3"
 # pedir el destino por voz, con un micrófono de mentira: va directo a Casa y arranca solo
-adb shell am start -W -n ar.musicaprueba/.Dicta --es frase "'llevame a casa'" > /dev/null; sleep 1
+timeout 20 adb shell am start -n ar.musicaprueba/.Dicta --es frase "'llevame a casa'" > /dev/null; sleep 1
 adb shell am start -W -n ar.launcherauto/.Principal; sleep 3
 F=$(sed -n 5p /tmp/toques); adb shell input swipe $F $F 1000; sleep 4
 adb exec-out screencap -p > $V/android-voz.png; sleep 9

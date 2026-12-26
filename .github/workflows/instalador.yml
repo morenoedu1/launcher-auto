@@ -116,6 +116,7 @@ jobs:
           sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk; rm -rf ~/.cache/whisper ~/.cache/pip; df -h /
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Abrir la app en un Android 10 virtual
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 29
