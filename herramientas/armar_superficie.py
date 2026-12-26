@@ -12,7 +12,7 @@ import sys
 import numpy as np
 
 UNI = 200000
-VUELTAS, BITS = 7, 10
+VUELTAS, BITS = 11, 18  # se confunde en uno de cada seis mil
 YA = {"unpaved", "dirt", "ground", "earth", "gravel", "fine_gravel", "sand", "grass", "mud", "compacted", "pebblestone"}  # los que ya marca el mapa
 TIERRA = YA | {"clay", "soil", "rock", "stone", "tierra", "ripio", "dirt/sand", "salt", "woodchips"}
 DUDOSAS = {"secondary", "tertiary", "unclassified", "residential", "road", "living_street"}

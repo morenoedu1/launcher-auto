@@ -64,7 +64,10 @@ public final class Superficie {
         /** Las grabaciones que lo cuentan. */
         public List<String> frases(boolean radares) {
             List<String> l = new ArrayList<>();
-            l.add(!tierra.isEmpty() ? "camino_tierra" : !dudosos.isEmpty() ? "camino_dudoso" : "camino_asfalto");
+            // una cuadra de tierra al llegar no merece un aviso hablado
+            if (metros(tierra) >= 600) l.add("camino_tierra");
+            else if (!dudosos.isEmpty()) l.add("camino_dudoso");
+            else if (tierra.isEmpty()) l.add("camino_asfalto");
             if (!peajes.isEmpty()) l.add("camino_peajes");
             if (radares) l.add("camino_radares");
             return l;
@@ -96,7 +99,7 @@ public final class Superficie {
 
     private static boolean esta(byte[] f, long h) {
         long u = h & 0xffffffffL, v = h >>> 32 | 1, n = f.length * 8L;
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 11; i++) {
             long k = (u + i * v & 0xffffffffL) % n;
             if ((f[(int) (k >> 3)] >> (k & 7) & 1) == 0) return false;
         }
@@ -115,7 +118,7 @@ public final class Superficie {
     public Detalle mirar(Ruta r) {
         int n = r.x.length;
         int[] q = new int[n];
-        for (int i = 1; i < n; i++) q[i] = r.calle[i].tierra ? TIERRA : r.calle[i].clase == 6 ? ASFALTO : tramo(r.x[i - 1], r.y[i - 1], r.x[i], r.y[i]);
+        for (int i = 1; i < n; i++) q[i] = r.calle[i].tierra ? TIERRA : r.calle[i].clase < 2 || r.calle[i].clase > 4 ? ASFALTO : tramo(r.x[i - 1], r.y[i - 1], r.x[i], r.y[i]);
         // las puntas están cortadas por la mitad: valen como su vecino
         if (n > 3) {
             if (!r.calle[1].tierra) q[1] = q[2];
