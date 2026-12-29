@@ -81,8 +81,20 @@ adb logcat -d -s Radares > $V/radares.txt; cat $V/radares.txt
 [ $(grep -c "aviso: " $V/radares.txt) -ge 3 ]
 adb logcat -d -s Indicaciones | tee $V/voces.txt
 grep -q "radar: radar_500 maxima_60 baja" $V/voces.txt; grep -q "radar: baja maxima_60 radar_50" $V/voces.txt; ! grep -q "No sonó" $V/voces.txt
+grep -q "pregunta: .*notificación" $V/radares.txt; adb shell dumpsys notification --noredact | grep -m1 "Sigue ahí"
 grep -q "alarma: pasado" $V/radares.txt; grep -q "alarma: fin" $V/radares.txt
 adb shell dumpsys activity services ar.launcherauto | grep -m1 "isForeground=true"
+# otra vez el mismo radar, con el launcher a la vista: cartel, "ya no está" y no avisa más
+adb shell am start -W -n ar.launcherauto/.Principal; sleep 2
+adb emu geo fix -61.977694 -33.7400 90 8 43 > /dev/null; sleep 2
+for i in $(seq 10 40); do
+  adb emu geo fix -61.977694 "$(python3 -c "print(-33.712083 + (-700 + $i * 22) / 111195)")" 90 8 43 > /dev/null
+  sleep 1
+done
+sleep 1; adb exec-out screencap -p > $V/android-sigue.png
+toca 'Ya no est'; adb exec-out screencap -p > $V/android-sacado.png; sleep 7
+adb logcat -d -s Radares | tail -6 | tee $V/respuesta.txt; grep -q "respuesta: no está" $V/respuesta.txt; grep -q "radares cargados" $V/respuesta.txt
+adb logcat -d -s Indicaciones | grep "No sonó" && exit 1
 # al volver al frente y pasar a la versión sin mapa, tiene que usar el que ya guardó
 adb install -r $A/launcher-estereo-sin-mapa.apk
 adb shell am start -W -n ar.launcherauto/.Principal; sleep 6
@@ -93,9 +105,10 @@ toca 'Buscar act'; sleep 6; adb exec-out screencap -p > $V/android-actualizar.pn
 adb shell input keyevent 4; sleep 1
 # los radares del teléfono: un servidor de mentira en el mismo equipo
 adb reverse tcp:47321 tcp:47321
-(cd /tmp && mkdir -p srv && echo '{"version":1,"radares":[{"id":"x1","lat":-33.70,"lon":-61.97,"tipo":"radar","limite":40,"rumbo":10}],"desactivados":["osm32382607"]}' > srv/radares.json && echo ok > srv/avisar && cd srv && timeout 900 python3 -m http.server 47321 > /tmp/srv.log 2>&1) &
+(cd /tmp && mkdir -p srv && echo '{"version":1,"radares":[{"id":"x1","lat":-33.70,"lon":-61.97,"tipo":"radar","limite":40,"rumbo":10}],"desactivados":["osm32382607"]}' > srv/radares.json && echo ok > srv/avisar && echo ok > srv/respuesta && cd srv && timeout 900 python3 -m http.server 47321 > /tmp/srv.log 2>&1) &
 adb shell am force-stop ar.launcherauto; adb shell am start -W -n ar.launcherauto/.Principal; sleep 9
 adb logcat -d -s Radares | grep -q "llegaron los del teléfono"
+sleep 3; grep "GET /respuesta" /tmp/srv.log # y le cuenta al teléfono lo que se contestó
 # con los avisos apagados no hay que pedirle nada al teléfono (lo dejaría callado): ni al abrir, ni desde el menú, ni en un viaje
 adb shell input tap $(sed -n 4p /tmp/toques); sleep 3
 grep "GET /avisar" /tmp/srv.log # al apagarlos, le devuelve la voz al teléfono
@@ -128,6 +141,8 @@ toca 'Rosario&'; sleep 2; adb shell dumpsys audio | grep -m3 -i 'ar.launcherauto
 adb exec-out screencap -p > $V/android-camino.png
 toca '[Ss](?:imular|IMULAR)"'; sleep 25
 adb exec-out screencap -p > $V/android-viaje.png
+# tocar la indicación muestra la próxima maniobra y vuelve sola
+adb shell input tap 800 505; sleep 3; adb exec-out screencap -p > $V/android-maniobra.png; sleep 9; adb exec-out screencap -p > $V/android-maniobra-fin.png
 adb logcat -d -s Destino Indicaciones | tee $V/viaje.txt
 grep -q "asfalto [0-9]* m, tierra" $V/viaje.txt; grep -q "Indicaciones: camino_" $V/viaje.txt; grep -q "empezamos" $V/viaje.txt; ! grep -q "No sonó" $V/viaje.txt
 adb shell dumpsys activity services ar.launcherauto | grep -m1 "isForeground=true"
@@ -179,6 +194,12 @@ adb exec-out screencap -p > $V/android-voz-va.png
 adb logcat -d -s Destino Indicaciones | tail -8 | tee $V/voz.txt; grep -q "dicho: .casa" $V/voz.txt; grep -q "empezamos" $V/voz.txt
 adb shell input tap $F; sleep 2; toca 'Terminar el rec'; sleep 1
 adb shell input tap $F; sleep 3; adb exec-out screencap -p > $V/android-microfono.png; adb shell input keyevent 4; sleep 1
+# un destino con mucha tierra en el medio: tiene que preguntar si la evita
+adb shell input tap $F; sleep 3; adb shell input tap 512 100; sleep 1; adb shell input text cafferata; sleep 8
+toca 'Cafferata&'; sleep 9; adb exec-out screencap -p > $V/android-tierra.png
+toca '(?:Evitar tierra|EVITAR TIERRA)"'; sleep 3; adb exec-out screencap -p > $V/android-sin-tierra.png
+adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb shell cat /sdcard/u.xml | grep -q "Todo por asfalto"
+toca '[Cc](?:ancelar|ANCELAR)"'; sleep 1
 # recorridos, y los avisos con sus opciones
 adb shell input tap $(sed -n 1p /tmp/toques); sleep 2; toca 'Recorridos"'; sleep 6
 adb exec-out screencap -p > $V/android-recorridos.png

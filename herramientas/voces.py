@@ -48,6 +48,9 @@ FRASES = {
     "camino_dudoso": ["Atención, puede haber partes de tierra.", "Puede haber partes de tierra en el camino."],
     "camino_peajes": ["Hay peajes en el camino.", "También hay peajes."],
     "camino_radares": ["Hay radares en el camino.", "También hay radares en el camino.", "Y también hay radares."],
+    "evitar_tierra": ["¿Querés evitar los caminos de tierra?", "¿Evitamos los caminos de tierra?"],
+    "sigue_radar": ["¿El radar sigue ahí?", "¿Sigue ahí el radar?", "¿Todavía está el radar?"],
+    "sigue_camara": ["¿Sigue ahí la cámara?", "¿La cámara sigue ahí?"],
     # avisos de radares
     "prendidos": ["Avisos de radares prendidos.", "Avisos de radar prendidos.", "Radares prendidos."],
     "baja": ["Bajá la velocidad."],

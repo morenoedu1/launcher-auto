@@ -61,6 +61,7 @@ import ar.launcherauto.motor.Motor;
 import ar.launcherauto.motor.Paquete;
 import ar.launcherauto.motor.Buscador;
 import ar.launcherauto.motor.Ruta;
+import ar.launcherauto.motor.Superficie;
 import ar.launcherauto.radares.nucleo.Zona;
 import ar.launcherauto.motor.Sol;
 
@@ -156,6 +157,7 @@ public final class Principal extends Activity implements LocationListener {
         cargarBotones(); // por si se instaló o sacó alguna app
         if (refrescarApps != null) refrescarApps.run();
         pantalla.andar(true);
+        Pregunta.enPantalla(this);
         reloj.post(cadaSegundo);
         musica.escuchar(true);
         if (permiso()) Radares.revisar(this);
@@ -169,6 +171,7 @@ public final class Principal extends Activity implements LocationListener {
         super.onPause();
         if (pantalla == null) return;
         pantalla.andar(false);
+        Pregunta.enPantalla(null);
         reloj.removeCallbacks(cadaSegundo);
         musica.escuchar(false);
         gps.dejar(this);
@@ -302,6 +305,11 @@ Locale ar = new Locale("es", "AR");
             return;
         }
         if (i == Motor.SILENCIO) { silencio(); return; }
+        if (i == Motor.VER) {
+            if (largo) destino();
+            else motor.mirar();
+            return;
+        }
         if (i > Motor.AJUSTES) {
             if (i != Motor.CANCION) musica.tecla(i == Motor.ANTERIOR ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : i == Motor.PAUSA ? KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE : KeyEvent.KEYCODE_MEDIA_NEXT);
             else if (musica.permiso() || musica.haySpotify()) musica.abrir();
@@ -473,41 +481,69 @@ Locale ar = new Locale("es", "AR");
             return;
         }
         motor.aviso = "Buscando el camino…";
-        navegacion.calcular(guia.x, guia.y, guia.vel > 5 ? guia.rumbo : Double.NaN, l.x, l.y, l.nombre, r -> {
-            motor.aviso = null;
-            if (isFinishing()) return;
-            if (r == null) {
-                mostrar(new AlertDialog.Builder(this).setTitle("No encontré un camino").setMessage("Probá con un punto cercano, como una esquina o la entrada de la ciudad.").setPositiveButton("Listo", null));
-                return;
-            }
-            int m = (int) Math.round(r.tiempo() / 60);
-            String t = (r.largo() < 1000 ? Math.round(r.largo() / 10) * 10 + " metros" : String.format(Locale.GERMANY, r.largo() < 20000 ? "%.1f km" : "%.0f km", r.largo() / 1000)) + ", unos " + (m >= 60 ? m / 60 + " h " + m % 60 + " min" : Math.max(1, m) + " minutos") + ".";
-            int q = enElCamino(r);
-            navegacion.contar(r.detalle, q > 0);
-            AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(l.nombre).setMessage(t + (r.detalle == null ? "" : "\n\n" + r.detalle.texto()) + (q == 0 ? "\nRadares: no figura ninguno." : "\nRadares o cámaras: " + q + ".")
-                    + "\n\nEl mapa no sabe de cortes ni de tránsito: mandan los carteles.")
-                    .setPositiveButton("Empezar", (d, w) -> empezar(r, l, false)).setNeutralButton("Simular", (d, w) -> empezar(r, l, true)).setNegativeButton("Cancelar", null);
-            if (!solo) { mostrar(b); return; }
-            AlertDialog a = b.create();
-            int[] faltan = {8};
-            Runnable cuenta = new Runnable() {
-                @Override public void run() {
-                    if (faltan[0] == 0) {
-                        a.dismiss();
-                        empezar(r, l, false);
-                        return;
-                    }
-                    a.getButton(AlertDialog.BUTTON_POSITIVE).setText("Empezar (" + faltan[0]-- + ")");
-                    reloj.postDelayed(this, 1000);
-                }
-            };
-            a.setOnDismissListener(d -> {
-                reloj.removeCallbacks(cuenta);
-                pantallaCompleta();
+        double x = guia.x, y = guia.y, rumbo = guia.vel > 5 ? guia.rumbo : Double.NaN;
+        navegacion.calcular(x, y, rumbo, l.x, l.y, l.nombre, false, r -> {
+            if (r == null || r.detalle == null || r.detalle.metros(r.detalle.tierra) < 600) { proponer(r, l, solo, false, ""); return; }
+            motor.aviso = "Buscando por asfalto…";
+            navegacion.calcular(x, y, rumbo, l.x, l.y, l.nombre, true, o -> {
+                if (o == null || o.detalle == null || o.detalle.dudas() > r.detalle.dudas() / 2) proponer(r, l, solo, false, "\nNo encontré otro camino que evite la tierra.");
+                else preguntarTierra(r, o, l, solo);
             });
-            a.show();
-            cuenta.run();
         });
+    }
+
+    private void preguntarTierra(Ruta r, Ruta asfalto, Buscador.Lugar l, boolean solo) {
+        motor.aviso = null;
+        if (isFinishing()) return;
+        navegacion.preguntarTierra();
+        double queda = asfalto.detalle.dudas();
+        AlertDialog a = new AlertDialog.Builder(this).setTitle("¿Evitar caminos de tierra?").setMessage("Por tierra: " + medida(r) + " Son " + Superficie.km(r.detalle.metros(r.detalle.tierra)) + " de tierra.\n\nEvitándola: " + medida(asfalto)
+                + (queda > 0 ? " Quedan " + Superficie.km(queda) + " de tierra o sin datos." : " Todo por asfalto."))
+                .setPositiveButton("Evitar tierra", (d, w) -> proponer(asfalto, l, solo, true, "")).setNegativeButton("Ir por tierra", (d, w) -> proponer(r, l, solo, true, "")).setNeutralButton("Cancelar", null).create();
+        contarAtras(a, solo ? 10 : 0, "Evitar tierra", () -> proponer(asfalto, l, true, true, ""));
+    }
+
+    /** Muestra el diálogo y, con segundos, elige solo la primera opción cuando se acaban. */
+    private void contarAtras(AlertDialog a, int segundos, String texto, Runnable elegir) {
+        int[] faltan = {segundos};
+        Runnable cuenta = new Runnable() {
+            @Override public void run() {
+                if (faltan[0] == 0) {
+                    a.dismiss();
+                    elegir.run();
+                    return;
+                }
+                a.getButton(AlertDialog.BUTTON_POSITIVE).setText(texto + " (" + faltan[0]-- + ")");
+                reloj.postDelayed(this, 1000);
+            }
+        };
+        a.setOnDismissListener(d -> {
+            reloj.removeCallbacks(cuenta);
+            pantallaCompleta();
+        });
+        a.show();
+        if (segundos > 0) cuenta.run();
+    }
+
+    private static String medida(Ruta r) {
+        int m = (int) Math.round(r.tiempo() / 60);
+        return (r.largo() < 1000 ? Math.round(r.largo() / 10) * 10 + " metros" : String.format(Locale.GERMANY, r.largo() < 20000 ? "%.1f km" : "%.0f km", r.largo() / 1000)) + ", unos " + (m >= 60 ? m / 60 + " h " + m % 60 + " min" : Math.max(1, m) + " minutos") + ".";
+    }
+
+    /** sabe: ya se le habló de la tierra. */
+    private void proponer(Ruta r, Buscador.Lugar l, boolean solo, boolean sabe, String nota) {
+        motor.aviso = null;
+        if (isFinishing()) return;
+        if (r == null) {
+            mostrar(new AlertDialog.Builder(this).setTitle("No encontré un camino").setMessage("Probá con un punto cercano, como una esquina o la entrada de la ciudad.").setPositiveButton("Listo", null));
+            return;
+        }
+        int q = enElCamino(r);
+        navegacion.contar(r.detalle, q > 0, sabe);
+        AlertDialog a = new AlertDialog.Builder(this).setTitle(l.nombre).setMessage(medida(r) + (r.detalle == null ? "" : "\n\n" + r.detalle.texto()) + nota + (q == 0 ? "\nRadares: no figura ninguno." : "\nRadares o cámaras: " + q + ".")
+                + "\n\nEl mapa no sabe de cortes ni de tránsito: mandan los carteles.")
+                .setPositiveButton("Empezar", (d, w) -> empezar(r, l, false)).setNeutralButton("Simular", (d, w) -> empezar(r, l, true)).setNegativeButton("Cancelar", null).create();
+        contarAtras(a, solo ? 8 : 0, "Empezar", () -> empezar(r, l, false));
     }
 
     // ---- recorridos ----
@@ -674,10 +710,17 @@ Locale ar = new Locale("es", "AR");
         o.put("Avisos de radares: " + (Locutor.radaresHablados(this) ? "con voz" : "sólo campanita"), () -> {
             String[] fuerzas = {"Normal", "Fuerte", "Muy fuerte"};
             mostrar(new AlertDialog.Builder(this).setTitle("Avisos de radares").setItems(new String[]{"Avisar: " + (Locutor.radaresHablados(this) ? "con voz" : "sólo campanita"),
-                    "La música, mientras habla: " + (Locutor.pausaMusica(this) ? "se pausa" : "baja"), "Volumen de la voz: " + fuerzas[Locutor.fuerza(this)].toLowerCase(Locale.ROOT)}, (y, w) -> {
+                    "La música, mientras habla: " + (Locutor.pausaMusica(this) ? "se pausa" : "baja"), "Volumen de la voz: " + fuerzas[Locutor.fuerza(this)].toLowerCase(Locale.ROOT),
+                    "Preguntar si siguen ahí: " + (Respuestas.pregunta(this) ? "sí, con internet" : "no"), "Radares que sacaste: " + Respuestas.sacados(this).size()}, (y, w) -> {
                 if (w == 0) opcionRadares("Avisar", new String[]{"Con voz", "Sólo campanita"}, Locutor.radaresHablados(this) ? 0 : 1, q -> datos.edit().putBoolean("radaresHablados", q == 0).apply());
                 else if (w == 1) opcionRadares("La música, mientras habla", new String[]{"Se pausa y sigue sola", "Sólo baja"}, Locutor.pausaMusica(this) ? 0 : 1, q -> datos.edit().putBoolean("radaresPausan", q == 0).apply());
-                else opcionRadares("Volumen de la voz", fuerzas, Locutor.fuerza(this), q -> datos.edit().putInt("radaresFuerza", q).apply());
+                else if (w == 3) mostrar(new AlertDialog.Builder(this).setTitle("Al pasar un radar").setSingleChoiceItems(new String[]{"Preguntar si sigue ahí", "No preguntar"}, Respuestas.pregunta(this) ? 0 : 1, (x, q) -> datos.edit().putBoolean("preguntarRadares", q == 0).apply()).setPositiveButton("Listo", null));
+                else if (w == 4) {
+                    int k = Respuestas.sacados(this).size();
+                    AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Radares que sacaste").setMessage(k == 0 ? "Ninguno. Cuando contestes que un radar ya no está, deja de avisar." : "Hay " + k + " que ya no avisan, porque contestaste que no estaban.").setPositiveButton("Listo", null);
+                    if (k > 0) b.setNeutralButton("Volver a activarlos", (x, q) -> Respuestas.olvidar(this, Respuestas.sacados(this)));
+                    mostrar(b);
+                } else opcionRadares("Volumen de la voz", fuerzas, Locutor.fuerza(this), q -> datos.edit().putInt("radaresFuerza", q).apply());
             }));
         });
         o.put("Acerca de", () -> {

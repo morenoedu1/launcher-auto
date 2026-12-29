@@ -101,13 +101,14 @@ final class Navegacion {
         });
     }
 
-    void calcular(double x, double y, double rumbo, double ax, double ay, String nombre, Camino r) {
+    void calcular(double x, double y, double rumbo, double ax, double ay, String nombre, boolean sinTierra, Camino r) {
         hilo.execute(() -> {
             Ruta o = null;
             try {
                 if (red == null) red = new Red(p);
+                red.superficie = superficie();
                 long t = System.currentTimeMillis();
-                o = red.buscar(x, y, rumbo, ax, ay);
+                o = red.buscar(x, y, rumbo, ax, ay, sinTierra);
                 Log.i("Destino", (o == null ? "sin camino" : Math.round(o.largo()) + " m") + " en " + (System.currentTimeMillis() - t) + " ms");
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.w("Destino", e);
@@ -123,20 +124,37 @@ final class Navegacion {
 
     private Superficie superficie;
 
+    /** Null si no se pudo leer. */
+    private Superficie superficie() {
+        if (superficie == null) try (InputStream i = new BufferedInputStream(c.getAssets().open("caminos.bin"))) {
+            superficie = new Superficie(i);
+        } catch (IOException e) {
+            Log.w("Destino", e);
+        }
+        return superficie;
+    }
+
     private Superficie.Detalle mirar(Ruta r) {
         try {
-            if (superficie == null) try (InputStream i = new BufferedInputStream(c.getAssets().open("caminos.bin"))) { superficie = new Superficie(i); }
+            if (superficie == null) return null;
             Superficie.Detalle d = superficie.mirar(r);
             Log.i("Destino", "asfalto " + Math.round(d.asfalto) + " m, tierra " + Math.round(d.metros(d.tierra)) + " m, sin datos " + Math.round(d.metros(d.dudosos)) + " m, peajes " + d.peajes.size());
             return d;
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             Log.w("Destino", e);
             return null;
         }
     }
 
-    /** Cuenta en voz alta cómo es el camino. */
-    void contar(Superficie.Detalle d, boolean radares) { if (d != null) locutor.indicar(d.frases(radares)); }
+    /** Cuenta en voz alta cómo es el camino. sabe: ya se le avisó de la tierra. */
+    void contar(Superficie.Detalle d, boolean radares, boolean sabe) {
+        if (d == null) return;
+        List<String> l = d.frases(radares);
+        if (sabe) l.remove("camino_tierra");
+        locutor.indicar(l);
+    }
+
+    void preguntarTierra() { locutor.indicar(java.util.Arrays.asList("camino_tierra", "evitar_tierra")); }
 
     void empezar(Ruta r, double ax, double ay, boolean simulado) {
         dx = ax;
@@ -183,7 +201,7 @@ final class Navegacion {
         recalculando = true;
         ultimoIntento = t;
         locutor.indicar(Collections.singletonList("recalculando"));
-        calcular(x, y, rumbo, dx, dy, n.ruta.destino, r -> {
+        calcular(x, y, rumbo, dx, dy, n.ruta.destino, n.ruta.sinTierra, r -> {
             recalculando = false;
             if (r != null && nav == n) {
                 nav = new Navegador(r);

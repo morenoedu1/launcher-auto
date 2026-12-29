@@ -107,6 +107,15 @@ final class Locutor {
         } else decir(RADAR, Collections.singletonList("campana" + Frases.toques(texto)), "sonidos/%s.wav");
     }
 
+    /** Espera su turno: no corta el aviso que esté sonando. */
+    void preguntar(boolean camara) {
+        if (!radaresHablados(c)) return;
+        h.post(() -> {
+            cola.add(new Frase("voz/sigue_" + (camara ? "camara" : "radar") + ".ogg", RADAR));
+            empezar();
+        });
+    }
+
     void radaresPrendidos() {
         if (radaresHablados(c)) decir(RADAR, Collections.singletonList("prendidos"), "voz/%s.ogg");
         else decir(RADAR, Collections.singletonList("campana1"), "sonidos/%s.wav");

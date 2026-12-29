@@ -121,6 +121,7 @@ public final class Radares extends Service implements LocationListener {
 
     @Override public int onStartCommand(Intent i, int f, int id) {
         startForeground(1, notificacion());
+        if (i != null && Pregunta.CONTESTA.equals(i.getAction())) Pregunta.contestar(this, i.getStringArrayListExtra("ids"), i.getBooleanExtra("sigue", true));
         if (i != null && APAGAR.equals(i.getAction())) {
             Navegacion n = Navegacion.actual();
             if (n != null) n.terminar();
@@ -148,6 +149,8 @@ public final class Radares extends Service implements LocationListener {
         } catch (IOException | JSONException e) {
             throw new IllegalStateException("radares.json viene mal en el instalador", e);
         }
+        Set<String> sacados = Respuestas.sacados(c);
+        l.removeIf(z -> sacados.contains(z.id));
         return l;
     }
 
@@ -178,6 +181,12 @@ public final class Radares extends Service implements LocationListener {
         if (t != null) {
             Log.i("Radares", "aviso: " + t);
             voz.radar(t);
+        }
+        List<Zona> pasados = avisador.pasados();
+        if (!pasados.isEmpty() && Respuestas.hayQuePreguntar(this, pasados)) {
+            List<String> ids = new ArrayList<>();
+            for (Zona z : pasados) ids.add(z.id);
+            Pregunta.hacer(this, ids, pasados.get(0).camara, pasados.get(0).limite);
         }
         double[] o = avisador.objetivo();
         // pasado de velocidad: la campanita repetida, cada vez más seguido, hasta aflojar o dejarlo atrás

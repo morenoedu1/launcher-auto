@@ -21,6 +21,7 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -64,6 +65,7 @@ final class DelTelefono {
                         cambios++;
                         Log.i("Radares", "llegaron los del teléfono");
                     }
+                    contarle(c, d);
                     break;
                 }
             } finally {
@@ -72,6 +74,19 @@ final class DelTelefono {
                 if (!Radares.prendido(c)) soltar(c);
             }
         }).start();
+    }
+
+    /** Le pasa lo que se contestó en el auto. Lo que no reciba queda para la próxima. */
+    private static void contarle(Context c, InetAddress d) {
+        for (String r : Respuestas.pendientes(c)) {
+            try {
+                int i = r.indexOf('|');
+                if (!traer(d, "/respuesta?estado=" + r.substring(0, i) + "&id=" + URLEncoder.encode(r.substring(i + 1), "UTF-8")).trim().equals("ok")) return;
+                Respuestas.entregada(c, r);
+            } catch (IOException e) {
+                return; // la app del teléfono todavía no lo entiende, o se cortó
+            }
+        }
     }
 
     /** Acá ya no se avisa: que el teléfono vuelva a avisar ahora, sin esperar los 11 minutos. */

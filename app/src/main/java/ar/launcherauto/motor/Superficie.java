@@ -30,6 +30,9 @@ public final class Superficie {
             return t;
         }
 
+        /** Metros de tierra, o que podrían serlo. */
+        public double dudas() { return metros(tierra) + metros(dudosos); }
+
         /** Un renglón por tema, para mostrar antes de salir. */
         public String texto() {
             StringBuilder s = new StringBuilder();
@@ -74,7 +77,7 @@ public final class Superficie {
         }
     }
 
-    static String km(double m) {
+    public static String km(double m) {
         if (m < 950) return Math.max(50, Math.round(m / 50) * 50) + " metros";
         return m < 10000 ? String.format(Locale.GERMANY, "%.1f km", m / 1000) : Math.round(m / 1000) + " km";
     }

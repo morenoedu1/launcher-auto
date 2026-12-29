@@ -9,7 +9,7 @@ import java.util.Map;
 public final class Motor {
     static final float ALTO_BOTON = 158;
     public static final float[][] BOTON = new float[7][2];
-    public static final int AJUSTES = 6, ANTERIOR = 7, PAUSA = 8, SIGUIENTE = 9, CANCION = 10, RADARES = 11, DESTINO = 12, SILENCIO = 13;
+    public static final int AJUSTES = 6, ANTERIOR = 7, PAUSA = 8, SIGUIENTE = 9, CANCION = 10, RADARES = 11, DESTINO = 12, SILENCIO = 13, VER = 14;
     static final float RADAR_X = 1142, RADAR_Y = 44, IR_X = 1062;
     /** El camino en marcha, o null. */
     public volatile Navegador nav;
@@ -105,7 +105,7 @@ public final class Motor {
         if (u > Tablero.orilla(y, 0) || u < 10) return -1;
         if (y >= Tablero.Y0 && y < Tablero.Y1) return (int) ((y - Tablero.Y0) / ALTO_BOTON) + (der ? 3 : 0);
         if (y < Tablero.Z0) return -1;
-        if (der) return x > 1150 && y > 655 && conCamino ? SILENCIO : DESTINO;
+        if (der) return !conCamino ? DESTINO : x > 1150 && y > 655 ? SILENCIO : VER;
         if (vestido) return y < 646 || u < 142 || u > 352 ? CANCION : u < 208 ? ANTERIOR : u < 276 ? PAUSA : SIGUIENTE;
         return y < 636 ? CANCION : u < 136 ? ANTERIOR : u < 236 ? PAUSA : u < 350 ? SIGUIENTE : CANCION;
     }
@@ -125,14 +125,127 @@ public final class Motor {
 
     /** Altura de la cámara en metros según la velocidad. */
     static double altura(double v) {
-        double[][] z = {{0, 230}, {36, 230}, {44, 320}, {60, 345}, {80, 600}, {90, 1400}, {130, 1800}};
+        double[][] z = {{0, 230}, {36, 230}, {44, 320}, {60, 345}, {80, 600}, {90, 1300}, {100, 2200}, {130, 2800}};
         for (int i = 1; i < z.length; i++)
             if (v <= z[i][0]) return z[i - 1][1] + (z[i][1] - z[i - 1][1]) * (v - z[i - 1][0]) / (z[i][0] - z[i - 1][0]);
-        return 1800;
+        return 2800;
     }
 
+    /** Cuánto mira la cámara hacia abajo, en grados: en ruta se acuesta para ver más adelante. */
+    static double caida(double v) { return 52 - 12 * Math.max(0, Math.min(1, (v - 86) / 16)); }
+
     // ---- cámara ----
-    private static final double F = 1100, INCLINA = 52 * Math.PI / 180;
+    private static final double F = 1100;
+    /** Hacia dónde mira la cámara: normalmente, el auto. pie: a qué altura de la pantalla queda ese punto. */
+    private double camX, camY, camR, inclina = Math.toRadians(52), pie = AUTO_Y;
+    private double altoAuto = 260, inclinaAuto = Math.toRadians(52);
+
+    // ---- mirar la próxima maniobra ----
+    private volatile Ruta.Maniobra mira;
+    private Navegador miraDe;
+    private double miraResta, miraAlto;
+
+    /** Lleva el mapa a la próxima maniobra unos segundos, o lo devuelve al auto. */
+    public void mirar() {
+        Navegador n = nav;
+        if (mira != null || n == null || n.llego) { mira = null; return; }
+        miraDe = n;
+        miraResta = 9;
+        miraAlto = 0;
+        mira = n.proxima();
+    }
+
+    public boolean mirando() { return mira != null; }
+
+    private static final String[] ACCION = {"doblá a la derecha", "doblá a la izquierda", "mantenete a la derecha", "mantenete a la izquierda", "pegá la vuelta", "rotonda", "llegás a destino"};
+
+    private void apuntar(double dt) {
+        altoAuto += (Math.min(3200, altura(guia.vel) * lejania) - altoAuto) * Math.min(1, dt * 1.4);
+        double caida = caida(guia.vel);
+        inclinaAuto += (Math.toRadians(entero() ? Math.max(44, caida) : caida) - inclinaAuto) * Math.min(1, dt * 1.4);
+        Ruta.Maniobra m = mira;
+        if (m != null) {
+            miraResta -= dt;
+            if (miraResta <= 0 || nav != miraDe || miraDe.llego || miraDe.proxima() != m) m = mira = null;
+        }
+        if (m == null) {
+            if (pie != AUTO_Y) reloj = 0;
+            camX = guia.x;
+            camY = guia.y;
+            camR = guia.rumbo;
+            alto = altoAuto;
+            inclina = inclinaAuto;
+            pie = AUTO_Y;
+            return;
+        }
+        Ruta r = miraDe.ruta;
+        double[] p = r.punto(m.s);
+        double meta = m.tipo == Ruta.ROTONDA || r.calle[r.indice(Math.max(0, m.s - 1)) + 1].clase < 2 ? 420 : 280;
+        if (miraAlto == 0) { miraAlto = meta * 2.2; reloj = 0; }
+        miraAlto += (meta - miraAlto) * Math.min(1, dt * 2.5);
+        camX = p[0];
+        camY = p[1];
+        camR = r.punto(Math.max(0, m.s - 25))[2];
+        alto = miraAlto;
+        inclina = Math.toRadians(62);
+        pie = CY + 25;
+    }
+
+    /** La flecha pintada sobre la calle, y qué hay que hacer. */
+    private void maniobra(Lienzo g) {
+        Ruta.Maniobra m = mira;
+        if (m == null) return;
+        Ruta r = miraDe.ruta;
+        if (m.tipo != Ruta.LLEGADA) {
+            double fin = m.s + 26;
+            if (m.tipo == Ruta.ROTONDA) {
+                int i = r.indice(m.s) + 1;
+                while (i < r.x.length - 1 && r.calle[i].rotonda) i++;
+                fin = r.metros[i - 1] + 26;
+            }
+            fin = Math.min(r.largo(), fin);
+            double w = Math.max(1.8, 4.2 / escala);
+            for (int capa = 0; capa < 2; capa++) {
+                double a = capa == 0 ? w * 1.7 : w;
+                g.empezar();
+                double[] q = r.punto(Math.max(0, m.s - 30));
+                for (double s = Math.max(0, m.s - 30) + 2; s <= fin; s += 2) {
+                    double[] b = r.punto(s);
+                    double ax = mx(q[0]), ay = my(q[1]), bx = mx(b[0]), by = my(b[1]), l = Math.hypot(bx - ax, by - ay);
+                    if (l > 0) {
+                        double nx = (by - ay) / l * a, ny = -(bx - ax) / l * a;
+                        ver(ax - nx, ay - ny, 0); t[0] = sx; t[1] = sy;
+                        ver(bx - nx, by - ny, 0); t[2] = sx; t[3] = sy;
+                        ver(bx + nx, by + ny, 0); t[4] = sx; t[5] = sy;
+                        ver(ax + nx, ay + ny, 0); t[6] = sx; t[7] = sy;
+                        cuatro(g);
+                        redondel(g, bx, by, a);
+                    }
+                    q = b;
+                }
+                // la punta
+                double px = mx(q[0]), py = my(q[1]), si = Math.sin(q[2]), co = Math.cos(q[2]), e = a * 2.6, atrasa = capa == 0 ? w * .9 : 0;
+                double[][] v = {{-atrasa, e}, {w * 5 + atrasa * 1.3, 0}, {-atrasa, -e}};
+                for (int i = 0; i < 3; i++) {
+                    ver(px + si * v[i][0] - co * v[i][1], py + co * v[i][0] + si * v[i][1], 0);
+                    if (i == 0) g.mover(sx, sy); else g.linea(sx, sy);
+                }
+                g.cerrar();
+                g.pintar(capa == 0 ? 0xFF14171B : 0xFFFFFFFF);
+            }
+        }
+        if (Math.hypot(mx(guia.x), my(guia.y)) < alto) { // el auto, si entra
+            ver(mx(guia.x), my(guia.y), 0);
+            g.ovalo(sx, sy, 13, 13, 0xFFFFFFFF);
+            g.ovalo(sx, sy, 9, 9, auto);
+        }
+        String s = "En " + distancia(Math.max(0, m.s - miraDe.s)) + ", " + (m.tipo == Ruta.ROTONDA ? "rotonda, salida " + m.salida : ACCION[m.tipo]);
+        float w = g.ancho(s, 21, true) + 36;
+        g.caja(CX - w / 2, 126, w, 42, 21, 0xEE14171B);
+        g.texto(s, CX, 147, 21, true, 1, 0xFFFFFFFF);
+    }
+
+
     private float sx, sy;
 
     /** Punto del mundo, en metros respecto del auto, a la pantalla. */
@@ -143,8 +256,8 @@ public final class Motor {
         sy = (float) (CY - F * (f * sP - h * cP) / q);
     }
 
-    private double mx(double x) { return (x - guia.x) * kx; }
-    private double my(double y) { return (y - guia.y) * Guia.KY; }
+    private double mx(double x) { return (x - camX) * kx; }
+    private double my(double y) { return (y - camY) * Guia.KY; }
 
     private final float[] t = new float[8];
 
@@ -238,20 +351,21 @@ public final class Motor {
         double meta = deNoche ? 1 : 0;
         noche = noche < 0 ? meta : noche + Math.max(-dt / 2, Math.min(dt / 2, meta - noche));
         if (nav != null) nav.entre(dt);
-        alto += (altura(guia.vel) * lejania - alto) * Math.min(1, dt * 1.4);
-        kx = guia.kx();
-        double p = INCLINA - Math.atan((AUTO_Y - CY) / F);
+        apuntar(dt);
+        kx = 111320 / Mapa.UNI * Math.cos(Math.toRadians(camY / Mapa.UNI - 90));
+        double p = inclina - Math.atan((pie - CY) / F);
         sP = Math.sin(p);
         cP = Math.cos(p);
-        atras = alto / Math.tan(INCLINA);
-        escala = F * Math.sin(INCLINA) / alto;
-        sR = Math.sin(guia.rumbo);
-        cR = Math.cos(guia.rumbo);
+        atras = alto / Math.tan(inclina);
+        escala = F * Math.sin(inclina) / alto;
+        sR = Math.sin(camR);
+        cR = Math.cos(camR);
 
         if (!entero) g.recortarCirculo(CX, CY, rx);
         dibujarMapa(g, dt);
         luces(dt);
-        dibujarAuto(g);
+        if (mira == null) dibujarAuto(g);
+        else maniobra(g);
         if (rx == R) for (int i = 0; i < 5; i++) g.arco(CX, CY, R - 2 - i * 3, 5, 0, 360, (40 - i * 8) << 24);
         if (!entero) g.volver();
     }
@@ -531,13 +645,20 @@ public final class Motor {
 
     // ---- mapa ----
     private void dibujarMapa(Lienzo g, double dt) {
-        double radio = alto * 1.45 + 120;
-        List<Calle> cs = mapa.cerca(guia.x, guia.y, radio / kx, radio / Guia.KY);
-        List<Mapa.Area> as = alto < 1000 ? mapa.areas(guia.x, guia.y, radio / kx, radio / Guia.KY) : new ArrayList<Mapa.Area>();
+        // el pedazo de suelo que entra en la pantalla: se pide sólo eso
+        double p = Math.atan2(sP, cP), arriba = Math.max(.2, p - Math.atan(ry / F)), lejos = alto / Math.tan(arriba) - atras, detras = Math.max(0, atras - alto / Math.tan(p + Math.atan(ry / F)));
+        double largo = (lejos + detras) / 2 + 60, medio = (lejos - detras) / 2, costado = Math.min(alto * 1.5 + 120, rx / F * alto / Math.sin(arriba) + 60);
+        double qx = camX + sR * medio / kx, qy = camY + cR * medio / Guia.KY;
+        double lx = (Math.abs(sR) * largo + Math.abs(cR) * costado) / kx, ly = (Math.abs(cR) * largo + Math.abs(sR) * costado) / Guia.KY;
+        // que no pida más cuadros de los que se guardan
+        double sobra = (2 * lx / mapa.LADO + 1) * (2 * ly / mapa.LADO + 1) / 34;
+        if (sobra > 1) { lx /= Math.sqrt(sobra); ly /= Math.sqrt(sobra); }
+        List<Calle> cs = mapa.cerca(qx, qy, lx, ly);
+        List<Mapa.Area> as = alto < 1000 ? mapa.areas(qx, qy, lx, ly) : new ArrayList<Mapa.Area>();
         int urbanas = 0;
         double k3 = 260 / kx, k4 = 260 / Guia.KY;
         for (Calle c : cs)
-            if (c.clase == 4 && c.nombre != null && c.x1 > guia.x - k3 && c.x0 < guia.x + k3 && c.y1 > guia.y - k4 && c.y0 < guia.y + k4) urbanas++;
+            if (c.clase == 4 && c.nombre != null && c.x1 > camX - k3 && c.x0 < camX + k3 && c.y1 > camY - k4 && c.y0 < camY + k4) urbanas++;
         campo += ((urbanas < 3 ? 1 : 0) - campo) * Math.min(1, dt * .8);
         g.caja(CX - rx, CY - ry, 2 * rx, 2 * ry, 0, color(0, tinte(mezcla(0xFFE6EBF2, 0xFFE3EBD9, campo), mezcla(0xFF20262D, 0xFF222B24, campo))));
 
@@ -559,7 +680,7 @@ public final class Motor {
             g.empezar();
             for (Calle c : cs) {
                 int q = c.clase >= 6 ? 0 : c.clase >= 3 ? 1 : 2;
-                if (q != capa || c.clase == 6 && alto > 400) continue;
+                if (q != capa || c.clase == 6 && alto > 400 || c.clase == 4 && alto > 1500 && campo < .5) continue;
                 cinta(g, c, ancho(c.clase));
             }
             g.pintar(capa == 0 ? huella : capa == 1 ? chica : grande);
@@ -590,14 +711,14 @@ public final class Motor {
 
     private void trazarCamino(Lienzo g, Navegador n) {
         Ruta r = n.ruta;
-        double hasta = n.s + alto * 2.2 + 200;
-        int i0 = r.indice(Math.max(0, n.s - alto - 60)), i1 = Math.min(r.x.length - 1, r.indice(hasta) + 1);
+        double donde = mira != null ? mira.s : n.s, hasta = donde + alto * 3.2 + 200;
+        int i0 = r.indice(Math.max(0, donde - alto * (mira != null ? 2 : 1) - 60)), i1 = Math.min(r.x.length - 1, r.indice(hasta) + 1);
         for (int capa = 0; capa < 2; capa++) {
             g.empezar();
             double w = Math.max(3.4, 7 / escala) * (capa == 0 ? 1.45 : 1), ax = mx(r.x[i0]), ay = my(r.y[i0]);
             for (int i = i0 + 1; i <= i1; i++) {
                 double bx = mx(r.x[i]), by = my(r.y[i]), l = Math.hypot(bx - ax, by - ay);
-                if (l > 0 && Math.min(Math.hypot(ax, ay), Math.hypot(bx, by)) - l < alto * 1.8 + 200) {
+                if (l > 0 && Math.min(Math.hypot(ax, ay), Math.hypot(bx, by)) - l < alto * 2.8 + 200) {
                     double nx = (by - ay) / l * w, ny = -(bx - ax) / l * w;
                     ver(ax - nx, ay - ny, 0); t[0] = sx; t[1] = sy;
                     ver(bx - nx, by - ny, 0); t[2] = sx; t[3] = sy;
@@ -613,7 +734,7 @@ public final class Motor {
         }
         double[] f = r.punto(r.largo());
         double x = mx(f[0]), y = my(f[1]);
-        if (Math.hypot(x, y) < alto * 2) {
+        if (Math.hypot(x, y) < alto * 2.8) {
             ver(x, y, 0);
             g.ovalo(sx, sy, 15, 11, 0xFF14171B);
             g.ovalo(sx, sy, 10, 7, detalle);
@@ -645,7 +766,7 @@ public final class Motor {
                 for (int k = 0; k < n; k++) {
                     double s = l * (k + .5) / n, x = ax + dx * s, y = ay + dy * s;
                     ver(x, y, 0);
-                    if (Math.hypot(sx - CX, sy - CY) > R - 8 || Math.abs(sx - CX) < 80 && Math.abs(sy - AUTO_Y) < 80 || tapado(sx, sy, 24)) continue;
+                    if (Math.hypot(sx - CX, sy - CY) > R - 8 || mira == null && Math.abs(sx - CX) < 80 && Math.abs(sy - AUTO_Y) < 80 || tapado(sx, sy, 24)) continue;
                     double[] f = {-1, .16, .1, .16, .1, .55, 1, 0, .1, -.55, .1, -.16, -1, -.16};
                     for (int q = 0; q < f.length; q += 2) {
                         double a = f[q] * u, b = f[q + 1] * u;
@@ -689,9 +810,9 @@ public final class Motor {
         double c = Math.cos(Math.toRadians(b)), s = Math.sin(Math.toRadians(b));
         for (int i = -1; i < 2; i++) {
             double ex = k.px + c * k.w / 2 * i, ey = k.py + s * k.w / 2 * i;
-            if (Math.hypot(ex - CX, ey - CY) > R - 14 || Math.hypot(ex - CX, ey - 632) < 80) return false;
+            if (Math.hypot(ex - CX, ey - CY) > R - 14 || Math.hypot(ex - CX, ey - 632) < 80 || mira != null && ey < 182) return false;
         }
-        for (float d = -k.w / 2; d <= k.w / 2; d += 10)
+        if (mira == null) for (float d = -k.w / 2; d <= k.w / 2; d += 10)
             if (Math.abs(k.px + c * d - CX) < 72 && Math.abs(k.py + s * d - AUTO_Y) < 74) return false;
         return true;
     }

@@ -34,6 +34,19 @@ public final class Red {
         }
     }
 
+    /** Para saber de qué es cada camino; puede faltar. */
+    public Superficie superficie;
+    private boolean esquiva;
+
+    /** Cuántas veces más cuesta un tramo cuando se quiere esquivar la tierra. */
+    private double pena(Calle c, int ax, int ay, int bx, int by) {
+        if (!esquiva) return 1;
+        if (c.tierra) return 6;
+        if (superficie == null || c.clase < 2 || c.clase > 4) return 1;
+        int s = superficie.tramo(ax, ay, bx, by);
+        return s == Superficie.TIERRA ? 6 : s == Superficie.SIN_DATOS ? 3 : 1;
+    }
+
     public void cancelar() { cancelada = true; }
 
     static long clave(int x, int y) { return (long) x << 26 | y; }
@@ -168,7 +181,17 @@ public final class Red {
     }
 
     /** Camino entre dos puntos, o null. Rumbo en radianes, o NaN si está quieto. */
-    public Ruta buscar(double x, double y, double rumbo, double dx, double dy) throws IOException {
+    public Ruta buscar(double x, double y, double rumbo, double dx, double dy) throws IOException { return buscar(x, y, rumbo, dx, dy, false); }
+
+    /** Con sinTierra, va por tierra sólo si no queda otra. */
+    public Ruta buscar(double x, double y, double rumbo, double dx, double dy, boolean sinTierra) throws IOException {
+        esquiva = sinTierra;
+        Ruta r = elegir(x, y, rumbo, dx, dy);
+        if (r != null) r.sinTierra = sinTierra;
+        return r;
+    }
+
+    private Ruta elegir(double x, double y, double rumbo, double dx, double dy) throws IOException {
         cancelada = false;
         Apoyo a = apoyar(x, y, rumbo), b = apoyar(dx, dy, Double.NaN);
         if (a == null || b == null) return null;
@@ -217,6 +240,8 @@ public final class Red {
             if (v != null && v <= p.g) continue;
             visto.put(estado(p), p.g);
             if ((++vueltas & 1023) == 0 && cancelada || vueltas > 1500000) return null;
+            // si el destino está en pleno campo, el rodeo por asfalto no aparece nunca: no buscarlo por toda la provincia
+            if (esquiva && vueltas > 150000) { cancelada = true; return null; }
             boolean fina = corta || metros(p.x, p.y, a.x, a.y) < radio || metros(p.x, p.y, b.x, b.y) < radio;
             Mapa m = fina ? fino : grueso;
             Hoja h = hoja(fina, p.x, p.y);
@@ -239,12 +264,12 @@ public final class Red {
                         int ax = c.x[k - d], ay = c.y[k - d];
                         long ka = clave(ax, ay), kb = clave(c.x[k], c.y[k]);
                         if (ka == ga && kb == gb || ka == gb && kb == ga) {
-                            Paso f = nuevo(p, c, j, k, d, fina, t + metros(ax, ay, b.x, b.y) / e);
+                            Paso f = nuevo(p, c, j, k, d, fina, t + metros(ax, ay, b.x, b.y) / e * pena(c, ax, ay, c.x[k], c.y[k]));
                             f.llega = true;
                             f.f = f.g;
                             cola.add(f);
                         }
-                        t += metros(ax, ay, c.x[k], c.y[k]) / e;
+                        t += metros(ax, ay, c.x[k], c.y[k]) / e * pena(c, ax, ay, c.x[k], c.y[k]);
                         if (k + d < 0 || k + d >= c.x.length || casa(m, c, k) != casa || h.nudos.containsKey(kb)) {
                             s = nuevo(p, c, j, k, d, fina, t);
                             break;

@@ -21,6 +21,8 @@ public final class Ruta {
     public Calle[] calle;
     public final List<Maniobra> maniobras = new ArrayList<>();
     public String destino = "";
+    /** Se calculó esquivando la tierra: si hay que recalcular, igual. */
+    public boolean sinTierra;
     /** De qué es el camino; null si no se pudo mirar. */
     public Superficie.Detalle detalle;
 
