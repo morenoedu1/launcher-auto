@@ -1,10 +1,10 @@
---------- beginning of system
 --------- beginning of main
-12-29 15:58:06.619  4212  4212 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
-12-29 15:58:06.619  4212  4212 I Radares : callado: Radar a 500 metros. Máxima 60. Bajá la velocidad.
-12-29 15:58:18.620  4212  4212 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
-12-29 15:58:18.620  4212  4212 I Radares : callado: Radar a 200 metros. Máxima 60. Bajá la velocidad.
-12-29 15:58:24.621  4212  4212 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
-12-29 15:58:24.621  4212  4212 I Radares : callado: Bajá la velocidad. Máxima 60. Radar a 50 metros.
-12-29 15:58:29.622  4212  4212 I Radares : pregunta: ¿Sigue ahí el radar?
-12-29 15:58:29.627  4212  4212 I Radares : callado: ¿Sigue ahí el radar?
+--------- beginning of system
+12-29 16:07:14.628  4260  4260 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+12-29 16:07:14.629  4260  4260 I Radares : callado: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+12-29 16:07:26.630  4260  4260 I Radares : aviso: Radar a 200 metros. Máxima 60. Bajá la velocidad.
+12-29 16:07:26.630  4260  4260 I Radares : callado: Radar a 200 metros. Máxima 60. Bajá la velocidad.
+12-29 16:07:32.631  4260  4260 I Radares : aviso: Bajá la velocidad. Máxima 60. Radar a 50 metros.
+12-29 16:07:32.631  4260  4260 I Radares : callado: Bajá la velocidad. Máxima 60. Radar a 50 metros.
+12-29 16:07:37.633  4260  4260 I Radares : pregunta: ¿Sigue ahí el radar?
+12-29 16:07:37.640  4260  4260 I Radares : callado: ¿Sigue ahí el radar?
