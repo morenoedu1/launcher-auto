@@ -3,6 +3,8 @@
 set -eux
 S=/tmp/vista; mkdir -p $S
 APP=ar.launcherauto.radares
+# A veces Android contesta "failed to clear the 'main' log": se prueba de nuevo.
+limpiar() { for i in 1 2 3 4 5; do adb logcat -c && return 0; sleep 1; done; return 1; }
 tocar() {
   for i in 1 2 3 4 5; do
     adb shell uiautomator dump /sdcard/v.xml >/dev/null || true
@@ -26,7 +28,7 @@ adb install app/build/outputs/apk/release/app-release.apk
 adb shell pm grant $APP android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant $APP android.permission.ACCESS_COARSE_LOCATION
 adb shell settings put secure location_mode 3
-adb logcat -c
+limpiar
 (while true; do adb emu geo fix -61.9688 -33.7456 >/dev/null 2>&1; sleep 1; done) & G=$!
 trap 'kill $G || true; adb logcat -d > /tmp/vista/registro.txt' EXIT
 adb shell am start -W -n $APP/.Lista; sleep 3
@@ -64,7 +66,7 @@ adb shell input swipe 540 700 540 2000; sleep 1
 tocar "Avisos por voz"; sleep 2; adb exec-out screencap -p > $S/8-prendido.png
 adb shell input keyevent HOME; sleep 1
 viaje() {
-  adb logcat -c
+  limpiar
   adb emu geo fix -61.977694 -33.7300 >/dev/null; sleep 3
   python3 - <<'P'
 import subprocess,time
