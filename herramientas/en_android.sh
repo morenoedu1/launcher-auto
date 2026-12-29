@@ -131,6 +131,21 @@ viaje
 adb logcat -d -s Radares > $S/avisar.txt; cat $S/avisar.txt
 [ "$(grep -c ' aviso: ' $S/avisar.txt)" = 3 ]
 if grep 'callado:' $S/avisar.txt; then echo "Siguió callado después de /avisar"; exit 1; fi
+# Contesto en el auto: "no" lo desactiva, aguanta un cierre, y "sigue" y "olvidar" lo devuelven.
+VENADO=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["desactivados"][0])' $S/servido.json)
+contestar() { [ "$(curl -sS -0 -m 10 "$URL/respuesta?estado=$1&id=$VENADO")" = ok ]; }
+apagado() { curl -sS -m 10 $URL/radares.json | grep -q "\"desactivados\":\[\"$VENADO\"\]"; }
+ninguno() { curl -sS -m 10 $URL/radares.json | grep -q '"desactivados":\[\]'; }
+contestar no; apagado
+contestar sigue; ninguno
+contestar no; adb shell am force-stop $APP
+adb shell am start -W -n $APP/.Lista; sleep 4; apagado
+curl -sS -m 10 -o /dev/null $URL/avisar
+adb shell input keyevent HOME
+viaje
+adb logcat -d -s Radares > $S/respuesta.txt; cat $S/respuesta.txt
+if grep -E 'aviso:|callado:|pregunta:' $S/respuesta.txt; then echo "Avisó uno desactivado desde el auto"; exit 1; fi
+contestar olvidar; ninguno
 # Con el ajuste apagado, suena aunque el estéreo haya pedido.
 adb shell am start -W -n $APP/.Lista; sleep 2; tocar "Callarse si"
 adb shell input keyevent HOME; sleep 20

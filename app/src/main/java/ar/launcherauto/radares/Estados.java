@@ -6,13 +6,14 @@ import android.content.SharedPreferences;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Qué radares desactivaste y cuáles confirmaste, tanto propios como de Internet. */
 final class Estados {
     /** Confirmado hace menos de esto, no se vuelve a preguntar. */
     private static final long VALE = 30L * 24 * 3600 * 1000;
     /** Cambia con cada respuesta, para que los avisos en marcha se enteren. */
-    static int cambios;
+    static final AtomicInteger cambios = new AtomicInteger();
 
     private final SharedPreferences datos;
 
@@ -28,26 +29,41 @@ final class Estados {
         return System.currentTimeMillis() - datos.getLong("visto:" + id, 0) > VALE;
     }
 
-    void confirmar(Iterable<String> ids) {
+    boolean confirmar(Iterable<String> ids) {
         SharedPreferences.Editor e = datos.edit();
         for (String id : ids) e.remove("no:" + id).putLong("visto:" + id, System.currentTimeMillis());
-        e.apply();
-        cambios++;
+        return guardar(e);
     }
 
-    void desactivar(Iterable<String> ids) {
+    boolean desactivar(Iterable<String> ids) {
         SharedPreferences.Editor e = datos.edit();
         for (String id : ids) e.putBoolean("no:" + id, true).remove("visto:" + id);
-        e.apply();
-        cambios++;
+        return guardar(e);
     }
 
     /** Vuelve a estar como antes de contestar. */
-    void olvidar(Iterable<String> ids) {
+    boolean olvidar(Iterable<String> ids) {
         SharedPreferences.Editor e = datos.edit();
         for (String id : ids) e.remove("no:" + id).remove("visto:" + id);
-        e.apply();
-        cambios++;
+        return guardar(e);
+    }
+
+    /** Lo que se contestó en el auto. false si no quedó guardado. Llega por el hilo del servidor. */
+    boolean delAuto(String estado, String id) {
+        List<String> ids = Collections.singletonList(id);
+        switch (estado) {
+            case "sigue": return confirmar(ids);
+            case "no": return desactivar(ids);
+            case "olvidar": return olvidar(ids);
+            default: return false;
+        }
+    }
+
+    /** Espera a que esté escrito: el launcher borra su copia apenas le decimos que sí. */
+    private static boolean guardar(SharedPreferences.Editor e) {
+        boolean bien = e.commit();
+        cambios.incrementAndGet();
+        return bien;
     }
 
     /** Propios y de Internet ("osm..."). */

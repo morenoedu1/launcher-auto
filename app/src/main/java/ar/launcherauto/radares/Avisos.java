@@ -143,6 +143,10 @@ public class Avisos extends Service implements LocationListener {
             ultimoPedido = -1; // Como si nunca hubiera pedido: vuelve a sonar ya.
             Log.i("Radares", "el estéreo pidió que avise el teléfono");
             reloj.post(this::revisarSilencio);
+        }, (estado, id) -> {
+            boolean bien = estados.delAuto(estado, id);
+            Log.i("Radares", "del auto: " + estado + " " + id + (bien ? "" : " (no se guardó)"));
+            return bien;
         });
         servidor.abrir();
         seguir(PARADA);
@@ -239,9 +243,9 @@ public class Avisos extends Service implements LocationListener {
     /** Vuelve a leer sólo si marcaste, cambiaste o borraste alguno. */
     private void leerRadares() {
         long cambio = almacen.cambio();
-        if (cambio == leido && respuestas == Estados.cambios) return;
+        if (cambio == leido && respuestas == Estados.cambios.get()) return;
         leido = cambio;
-        respuestas = Estados.cambios;
+        respuestas = Estados.cambios.get();
         List<Radar> todos = new ArrayList<>();
         try {
             todos.addAll(almacen.todos());

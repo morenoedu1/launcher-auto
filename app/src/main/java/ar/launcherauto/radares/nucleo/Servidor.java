@@ -3,11 +3,13 @@ package ar.launcherauto.radares.nucleo;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UnsupportedEncodingException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -16,25 +18,33 @@ import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** HTTP mínimo, sólo para la red local: GET /radares.json y GET /avisar. Sin Android, para probarlo en una PC. */
+/** HTTP mínimo, sólo para la red local: GET /radares.json, GET /avisar y GET /respuesta. Sin Android, para probarlo en una PC. */
 public final class Servidor {
     public static final int PUERTO = 47321;
-    private static final String RUTA = "/radares.json", AVISAR = "/avisar";
+    private static final String RUTA = "/radares.json", AVISAR = "/avisar", RESPUESTA = "/respuesta";
     private static final int MAX_PEDIDO = 8192, ESPERA = 5000, REINTENTO = 5000;
 
     private final int puerto;
     private final Callable<String> json;
     private final Runnable alEntregar, alAvisar;
+    private final Respuesta alResponder;
     private final ExecutorService hilos = new ThreadPoolExecutor(0, 4, 10, TimeUnit.SECONDS, new SynchronousQueue<>());
     private ServerSocket escucha;
     private boolean cerrado;
 
+    /** Lo que se contestó en el auto sobre un radar. */
+    public interface Respuesta {
+        /** estado: "sigue", "no" u "olvidar". Devuelve true sólo si quedó guardado: el launcher ya no lo repite. */
+        boolean guardar(String estado, String id);
+    }
+
     /** json se pide en otro hilo, en cada pedido. alEntregar se llama, también en otro hilo, si se mandó completo. alAvisar, antes de contestar. */
-    public Servidor(int puerto, Callable<String> json, Runnable alEntregar, Runnable alAvisar) {
+    public Servidor(int puerto, Callable<String> json, Runnable alEntregar, Runnable alAvisar, Respuesta alResponder) {
         this.puerto = puerto;
         this.json = json;
         this.alEntregar = alEntregar;
         this.alAvisar = alAvisar;
+        this.alResponder = alResponder;
     }
 
     public void abrir() {
@@ -101,13 +111,22 @@ public final class Servidor {
             if (pedido == null) return;
             int fin = pedido[1].indexOf('?');
             String ruta = fin < 0 ? pedido[1] : pedido[1].substring(0, fin);
-            if (!ruta.equals(RUTA) && !ruta.equals(AVISAR)) {
+            if (!ruta.equals(RUTA) && !ruta.equals(AVISAR) && !ruta.equals(RESPUESTA)) {
                 mandar(c, "404 Not Found", "", "{\"error\":\"no existe\"}");
             } else if (!pedido[0].equals("GET")) {
-                mandar(c, "405 Method Not Allowed", "Allow: GET\r\n", "{\"error\":\"solo lectura\"}");
+                mandar(c, "405 Method Not Allowed", "Allow: GET\r\n", "{\"error\":\"solo GET\"}");
             } else if (ruta.equals(AVISAR)) {
                 alAvisar.run();
                 mandar(c, "200 OK", "", "{\"ok\":true}");
+            } else if (ruta.equals(RESPUESTA)) {
+                String estado = dato(pedido[1], "estado"), id = dato(pedido[1], "id");
+                if (!estado.matches("sigue|no|olvidar") || !id.matches("[A-Za-z0-9-]{1,64}")) {
+                    mandar(c, "400 Bad Request", "", "{\"error\":\"estado o id\"}");
+                } else if (!alResponder.guardar(estado, id)) {
+                    mandar(c, "500 Internal Server Error", "", "{\"error\":\"no se pudo guardar\"}");
+                } else {
+                    mandar(c, "200 OK", "", "ok"); // El launcher espera este texto, tal cual.
+                }
             } else {
                 String cuerpo;
                 try {
@@ -122,6 +141,21 @@ public final class Servidor {
         } catch (IOException e) {
             // El otro cortó o tardó demasiado.
         }
+    }
+
+    /** Un dato de la dirección, o "" si falta o viene mal escrito. */
+    private static String dato(String url, String nombre) {
+        int i = url.indexOf('?');
+        if (i < 0) return "";
+        for (String p : url.substring(i + 1).split("&")) {
+            if (!p.startsWith(nombre + "=")) continue;
+            try {
+                return URLDecoder.decode(p.substring(nombre.length() + 1), "UTF-8");
+            } catch (IllegalArgumentException | UnsupportedEncodingException e) {
+                return "";
+            }
+        }
+        return "";
     }
 
     /** {método, ruta}, o null si no es un pedido HTTP. */

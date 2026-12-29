@@ -31,12 +31,16 @@ public class PruebaServidor {
             ver(!local(ip), "rechaza " + ip);
 
         try (ServerSocket libre = new ServerSocket(0)) { puerto = libre.getLocalPort(); }
+        String[] llego = {""};
         AtomicInteger entregas = new AtomicInteger(), avisar = new AtomicInteger();
         String[] cuerpo = {"{\"nota\":\"ñandú\"}"};
         Servidor s = new Servidor(puerto, () -> {
             if (cuerpo[0] == null) throw new IOException("roto");
             return cuerpo[0];
-        }, entregas::incrementAndGet, avisar::incrementAndGet);
+        }, entregas::incrementAndGet, avisar::incrementAndGet, (estado, id) -> {
+            llego[0] = estado + " " + id;
+            return !id.equals("falla");
+        });
         s.abrir();
         Thread.sleep(300);
         String host = " HTTP/1.1\r\nHost: x\r\n\r\n";
@@ -54,6 +58,21 @@ public class PruebaServidor {
         ver(entregas.get() == 1, "/avisar no cuenta como pedido de radares");
         ver(pedir("POST /avisar" + host).startsWith("HTTP/1.1 405 ") && avisar.get() == 1, "/avisar sólo con GET");
         ver(pedir("GET /avisar/" + host).startsWith("HTTP/1.1 404 ") && avisar.get() == 1, "404 en /avisar/");
+        // Igual que lo pide el launcher, con HTTP/1.0.
+        String viejo = " HTTP/1.0\r\nHost: launcher\r\n\r\n";
+        for (String e : new String[]{"sigue", "no", "olvidar"}) {
+            r = pedir("GET /respuesta?estado=" + e + "&id=osm123" + viejo);
+            ver(r.startsWith("HTTP/1.1 200 OK\r\n") && r.endsWith("\r\n\r\nok") && llego[0].equals(e + " osm123"), "respuesta " + e);
+        }
+        String propio = "0f8fad5b-d9cb-469f-a165-70867728950e";
+        ver(pedir("GET /respuesta?id=" + propio + "&estado=no" + viejo).endsWith("\r\n\r\nok") && llego[0].equals("no " + propio), "respuesta de uno propio, en otro orden");
+        llego[0] = "";
+        for (String mal : new String[]{"", "?", "?estado=no", "?id=osm1", "?estado=otro&id=osm1", "?estado=no&id=", "?estado=no&id=a%20b", "?estado=no&id=%zz", "?estado=no&id=" + "a".repeat(65)})
+            ver(pedir("GET /respuesta" + mal + viejo).startsWith("HTTP/1.1 400 ") && llego[0].isEmpty(), "400 en respuesta" + mal);
+        ver(pedir("POST /respuesta?estado=no&id=osm1" + viejo).startsWith("HTTP/1.1 405 ") && llego[0].isEmpty(), "respuesta sólo con GET");
+        r = pedir("GET /respuesta?estado=no&id=falla" + viejo);
+        ver(r.startsWith("HTTP/1.1 500 ") && !r.endsWith("ok"), "si no se guardó no dice ok, así el launcher reintenta");
+        ver(entregas.get() == 1 && avisar.get() == 1, "las respuestas no tocan el silencio");
         ver(pedir("cualquier cosa\r\n\r\n").isEmpty(), "corta si no es HTTP");
         long t = System.nanoTime();
         ver(pedir("GET /rad").isEmpty() && System.nanoTime() - t < 7e9, "corta al que se queda colgado");
@@ -71,7 +90,7 @@ public class PruebaServidor {
         // Si el puerto está ocupado, espera a que se libere.
         cuerpo[0] = "{}";
         ServerSocket otro = new ServerSocket(puerto);
-        Servidor s2 = new Servidor(puerto, () -> "{}", () -> { }, () -> { });
+        Servidor s2 = new Servidor(puerto, () -> "{}", () -> { }, () -> { }, (estado, id) -> true);
         s2.abrir();
         Thread.sleep(300);
         otro.close();

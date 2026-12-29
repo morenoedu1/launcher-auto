@@ -17,6 +17,8 @@ Con los avisos prendidos, el teléfono escucha en el puerto 47321 (`nucleo/Servi
 `GET /radares.json` devuelve el formato de abajo más `"desactivados"`: los id que hay que ignorar, propios y `"osm..."`
 (el número es el nodo de OpenStreetMap, el primer dato de cada fila de `assets/osm.json`). Otra ruta da 404.
 `GET /avisar` termina ese silencio en el acto: para cuando el launcher apaga sus avisos.
+`GET /respuesta?estado=E&id=ID` guarda lo que se contestó en el auto: `sigue` confirma, `no` desactiva y `olvidar` vuelve atrás.
+Contesta `ok` recién cuando quedó escrito; 400 si el estado o el id no valen, y 500 si no se pudo guardar.
 Un pedido respondido de los radares calla al teléfono 11 minutos: el launcher tiene que pedir sólo mientras sus propios avisos estén prendidos.
 
 Formato: `{"version":1,"radares":[{id, lat, lon, tipo, sentido, rumboMarcado, rumbo, limite, creado}]}`.
