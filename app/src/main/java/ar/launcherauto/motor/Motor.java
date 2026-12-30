@@ -68,6 +68,8 @@ public final class Motor {
     public boolean hayNueva;
     public int colorEstado = 0xFFFFCA7B;
     public boolean internet;
+    /** Todos los radares, para el mapa: {x, y, máxima o 0, 1 si es cámara}. */
+    public volatile List<double[]> senales = new ArrayList<>();
     /** Avisos de radares prendidos. */
     public boolean radares;
     /** Botón apretado, o -1. */
@@ -189,6 +191,37 @@ public final class Motor {
         alto = miraAlto;
         inclina = Math.toRadians(62);
         pie = CY + 25;
+    }
+
+    /** Un cartel parado en el punto exacto de cada radar, con la máxima. */
+    private void senales(Lienzo g) {
+        List<float[]> l = new ArrayList<>();
+        float r = alto > 1500 ? 17 : alto > 700 ? 20 : 25;
+        for (double[] s : senales) {
+            double x = mx(s[0]), y = my(s[1]);
+            if (Math.abs(x) > alto * 3.2 || Math.abs(y) > alto * 3.2 || x * sR + y * cR < -atras * .8) continue;
+            ver(x, y, 0);
+            if (Math.hypot((sx - CX) / rx, (sy - CY) / ry) < 1.05) l.add(new float[]{sx, sy, (float) s[2], (float) s[3]});
+        }
+        l.sort((a, b) -> Float.compare(b[1], a[1])); // si se tapan, queda el más cercano
+        List<float[]> van = new ArrayList<>();
+        for (float[] a : l) {
+            boolean libre = true;
+            for (float[] b : van) if (Math.hypot(a[0] - b[0], a[1] - b[1]) < r * 1.5) libre = false;
+            if (libre) van.add(a);
+        }
+        for (int i = van.size() - 1; i >= 0; i--) {
+            float[] a = van.get(i);
+            float x = a[0], y = a[1] - r * 2.3f;
+            g.ovalo(x, a[1], r * .5f, r * .26f, 0x66000000);
+            g.raya(x, a[1], x, y, r * .22f, 0xFF14171B);
+            g.ovalo(x, a[1], r * .2f, r * .15f, 0xFFD8232A);
+            g.ovalo(x, y, r + 2, r + 2, 0xFF14171B);
+            g.ovalo(x, y, r, r, 0xFFD8232A);
+            g.ovalo(x, y, r * .76f, r * .76f, 0xFFFFFFFF);
+            if (a[2] > 0) g.texto("" + (int) a[2], x, y, r * (a[2] > 99 ? .78f : 1), true, 1, 0xFF14171B);
+            else Iconos.dibujar(g, Iconos.RADAR, "", x, y, r * 1.1f, 0xFF14171B);
+        }
     }
 
     /** La flecha pintada sobre la calle, y qué hay que hacer. */
@@ -364,6 +397,7 @@ public final class Motor {
         if (!entero) g.recortarCirculo(CX, CY, rx);
         dibujarMapa(g, dt);
         luces(dt);
+        senales(g);
         if (mira == null) dibujarAuto(g);
         else maniobra(g);
         if (rx == R) for (int i = 0; i < 5; i++) g.arco(CX, CY, R - 2 - i * 3, 5, 0, 360, (40 - i * 8) << 24);

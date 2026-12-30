@@ -55,6 +55,8 @@ FRASES = {
     "prendidos": ["Avisos de radares prendidos.", "Avisos de radar prendidos.", "Radares prendidos."],
     "baja": ["Bajá la velocidad."],
     **{f"radar_{n}": [f"Control de radar a {letras(n)} metros.", f"Aviso de radar, a {letras(n)} metros.", f"Hay un radar a {letras(n)} metros.", f"Control de velocidad a {letras(n)} metros."] for n in range(50, 550, 50)},
+    # cortas, para que entren justas: el primer aviso ya dijo que es un radar
+    **{f"faltan_{n}": [f"A {letras(n)} metros.", f"Faltan {letras(n)} metros.", f"{letras(n).capitalize()} metros."] for n in range(50, 550, 50)},
     **{f"camara_{n}": [f"Cámara a {letras(n)} metros.", f"Hay una cámara a {letras(n)} metros."] for n in range(50, 550, 50)},
     **{f"maxima_{n}": [f"Máxima, {letras(n)}.", f"La máxima es {letras(n)}."] for n in range(20, 140, 10)},
 }

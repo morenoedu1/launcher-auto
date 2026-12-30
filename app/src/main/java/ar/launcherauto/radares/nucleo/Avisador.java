@@ -7,9 +7,19 @@ import java.util.List;
 public final class Avisador {
     private static final double VEL_MINIMA = 4;
     /** A cuántos metros habla. */
-    private static final int[] FASES = {500, 300, 50};
-    /** Empieza a hablar este rato antes, para que la frase llegue a tiempo. */
-    private static final double ANTICIPO = 1;
+    private static final int[] FASES = {500, 300, 150, 50};
+    /** El GPS da una posición por segundo: se decide una antes y se espera lo que falte. */
+    private static final double CADA = 1.05;
+    /** Segundos que lleva decir la máxima y "bajá la velocidad". */
+    private static final double MAXIMA = 1.7, BAJA = 1.4;
+    /** Segundos desde que arranca cada aviso hasta que se termina de escuchar el número. */
+    private double[] habla = {3, 2.3, 1.6, 1.4};
+    private double espera;
+
+    public void habla(double... segundos) { habla = segundos; }
+
+    /** Cuánto esperar para decir lo que devolvió mover(), así el número se escucha justo a esa distancia. */
+    public double espera() { return espera; }
     /** Se puede volver a avisar recién cuando quedó así de lejos. */
     private static final double REARME = 1500;
     /** Radares tan juntos se avisan como uno solo. */
@@ -29,6 +39,7 @@ public final class Avisador {
                     n.dicho = v.dicho;
                     n.minimo = v.minimo;
                     n.preguntado = v.preguntado;
+                    n.paso = v.paso;
                 }
             }
         }
@@ -46,6 +57,7 @@ public final class Avisador {
                 z.fase = 0;
                 z.minimo = Double.MAX_VALUE;
                 z.preguntado = false;
+                z.paso = false;
             }
         }
         if (p.vel < VEL_MINIMA || Double.isNaN(p.rumbo)) return null;
@@ -72,17 +84,41 @@ public final class Avisador {
                 }
             }
         }
+        double tarda = primero ? habla[0] : habla[fase - 1];
+        espera = Math.max(0, (dMejor - FASES[fase - 1]) / p.vel - tarda);
+        // a cuánto va a estar cuando se escuche el número
+        double oye = dMejor - p.vel * (espera + tarda);
+        long metros = FASES[fase - 1];
+        if (metros - oye > 35) metros = Math.max(50, Math.min(metros, Math.round(oye / 50) * 50));
+        while (fase < FASES.length && metros <= FASES[fase] + 25) fase++; // si apareció tarde, no repetir enseguida el siguiente
         for (Zona z : zonas) {
             if (!juntas(mejor, z)) continue;
             z.fase = Math.max(z.fase, fase);
             z.dicho = limite;
         }
-        String donde = (camara ? "Cámara a " : "Radar a ") + metros(dMejor, fase) + " metros.";
-        if (limite == 0) return donde;
-        String maxima = " Máxima " + limite + ".";
-        if (p.vel * 3.6 < limite + 2) return donde + maxima;
-        // Encima del radar lo urgente va primero.
-        return fase == FASES.length ? "Bajá la velocidad." + maxima + " " + donde : donde + maxima + " Bajá la velocidad.";
+        // lo que entra antes del próximo aviso
+        double lugar = fase == FASES.length ? 0 : (metros - FASES[fase]) / p.vel - habla[fase];
+        String t = (primero ? camara ? "Cámara a " : "Radar a " : "A ") + metros + " metros.";
+        if (primero && limite > 0) {
+            t += " Máxima " + limite + ".";
+            lugar -= MAXIMA;
+        }
+        return limite > 0 && p.vel * 3.6 >= limite + 2 && lugar >= BAJA ? t + " Bajá la velocidad." : t;
+    }
+
+    /** Segundos que faltan para pasar justo por un radar avisado, o -1. Una sola vez por pasada; se llama después de mover(). */
+    public double paso() {
+        Punto p = anterior;
+        if (p == null || Double.isNaN(p.rumbo) || p.vel < VEL_MINIMA) return -1;
+        for (Zona z : zonas) {
+            if (z.fase == 0 || z.paso || !mismoLado(p, z)) continue;
+            double d = Punto.distancia(p.lat, p.lon, z.lat, z.lon), a = Math.toRadians(diferencia(p.rumbo, Punto.hacia(p.lat, p.lon, z.lat, z.lon)));
+            double largo = d * Math.cos(a);
+            if (d * Math.sin(a) > 45 || largo > p.vel * CADA || largo < -70) continue;
+            for (Zona o : zonas) if (Punto.distancia(z.lat, z.lon, o.lat, o.lon) < 50) o.paso = true;
+            return Math.max(0, largo / p.vel);
+        }
+        return -1;
     }
 
     /**
@@ -128,17 +164,11 @@ public final class Avisador {
         return l;
     }
 
-    /** 0 si está lejos, y 1, 2 o 3 a medida que se acerca. */
-    private static int fase(double d, double vel) {
+    /** 0 si está lejos, y de 1 a 4 a medida que se acerca. */
+    private int fase(double d, double vel) {
         int f = 0;
-        while (f < FASES.length && d - vel * ANTICIPO <= FASES[f]) f++;
+        while (f < FASES.length && d - vel * (habla[f] + CADA) <= FASES[f]) f++;
         return f;
-    }
-
-    /** Si aparece a mitad de camino, por ejemplo al doblar, dice lo que falta de verdad. */
-    private static long metros(double d, int fase) {
-        int f = FASES[fase - 1];
-        return f - d > 75 ? Math.max(50, Math.round(d / 50) * 50) : f;
     }
 
     private static boolean juntas(Zona a, Zona b) {

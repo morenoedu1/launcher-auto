@@ -53,7 +53,6 @@ final class Pregunta {
             n.notify(3, new Notification.Builder(c, CANAL).setSmallIcon(R.drawable.aviso).setContentTitle(titulo).setContentText(detalle).setTimeoutAfter(ESPERA).setAutoCancel(true)
                     .addAction(accion(c, "Sí, sigue", ids, true)).addAction(accion(c, "Ya no está", ids, false)).build());
         }
-        Locutor.de(c).preguntar(camara);
     }
 
     private static Notification.Action accion(Context c, String texto, List<String> ids, boolean sigue) {

@@ -12,7 +12,15 @@ public class PruebaAvisador {
             double[] l = Punto.correr(LAT, LON, rumbo, x);
             l = Punto.correr(l[0], l[1], (rumbo + 90) % 360, costado);
             String t = a.mover(new Punto(l[0], l[1], gpsPobre ? 0 : v, gpsPobre ? N : rumbo, ms));
-            if (t != null) dicho.add(t);
+            if (t != null) {
+                dicho.add(t);
+                // dónde está el auto cuando se termina de oír el número
+                boolean largo = !t.startsWith("A ");
+                int fase = Integer.parseInt(t.replaceAll(".*? a (\\d+) .*|A (\\d+) .*", "$1$2"));
+                oido.add(Math.round(-(x + v * (a.espera() + HABLA[largo ? 0 : fase >= 200 ? 1 : fase >= 100 ? 2 : 3]))));
+            }
+            double paso = a.paso();
+            if (paso >= 0) pasos.add(Math.round(x + v * paso));
             List<Zona> pasados = a.pasados();
             if (!pasados.isEmpty()) {
                 preguntas++;
@@ -23,18 +31,31 @@ public class PruebaAvisador {
         return dicho;
     }
     static long reloj;
+    static final double[] HABLA = {3.4, 1.7, 1.7, 1.6};
+    static List<Long> oido = new ArrayList<>(), pasos = new ArrayList<>();
     static int n, preguntas, juntos;
-    static Avisador con(Zona... z) { Avisador a = new Avisador(); a.zonas(new ArrayList<>(Arrays.asList(z))); return a; }
+    static Avisador con(Zona... z) { Avisador a = new Avisador(); a.habla(HABLA); a.zonas(new ArrayList<>(Arrays.asList(z))); return a; }
     static Zona z(double rumbo, int limite) { return new Zona("z" + n++, LAT, LON, rumbo, limite, false); }
     static void ver(List<String> d, String que, String... espera) {
         if (!d.equals(Arrays.asList(espera))) throw new AssertionError(que + ": " + d);
-        System.out.println("bien: " + que + " " + d);
+        System.out.println("bien: " + que + " " + d + " oídos a " + oido + ", pip a " + pasos);
+        oido.clear();
+        pasos.clear();
     }
     public static void main(String[] x) {
-        String[] bien = {"Radar a 500 metros. Máxima 60.", "Radar a 300 metros. Máxima 60.", "Radar a 50 metros. Máxima 60."};
-        String[] rapido = {"Radar a 500 metros. Máxima 60. Bajá la velocidad.", "Radar a 300 metros. Máxima 60. Bajá la velocidad.", "Bajá la velocidad. Máxima 60. Radar a 50 metros."};
-        for (int v : new int[]{70, 90, 110, 130, 160}) ver(viaje(con(z(N, 60)), 45, v, 3000, 2000, 0, false), "a " + v + ", tres avisos y bajar", rapido);
-        for (int v : new int[]{20, 40, 60}) ver(viaje(con(z(N, 60)), 45, v, 2000, 1000, 0, false), "a " + v + ", tres avisos", bien);
+        String[] bien = {"Radar a 500 metros. Máxima 60.", "A 300 metros.", "A 150 metros.", "A 50 metros."};
+        String b = " Bajá la velocidad.";
+        for (int v : new int[]{70, 90, 110, 130, 160}) {
+            List<String> d = viaje(con(z(N, 60)), 45, v, 3000, 2000, 0, false);
+            for (int i = 0; i < 4; i++) {
+                if (!d.get(i).startsWith(bien[i])) throw new AssertionError(v + ": " + d);
+                if (Math.abs(oido.get(i) - new int[]{500, 300, 150, 50}[i]) > 5) throw new AssertionError("a " + v + " se oyen a " + oido);
+            }
+            if (d.size() != 4 || pasos.size() != 1 || Math.abs(pasos.get(0)) > 3) throw new AssertionError(v + ": " + d + pasos);
+            if (v < 120) ver(d, "a " + v, bien[0] + b, bien[1] + b, bien[2] + b, bien[3]);
+            else ver(d, "a " + v, d.toArray(new String[0]));
+        }
+        for (int v : new int[]{20, 40, 60}) ver(viaje(con(z(N, 60)), 45, v, 2000, 1000, 0, false), "a " + v + ", cuatro avisos", bien);
         ver(viaje(con(z(45, 60)), 225, 60, 2000, 1000, 0, false), "de vuelta no avisa el que controla la ida");
         ver(viaje(con(z(225, 60)), 225, 60, 2000, 1000, 0, false), "el del mismo sentido sí", bien);
         ver(viaje(con(z(N, 60)), 45, 60, -10, 3000, 0, false), "si ya lo pasé no dice nada");
@@ -43,21 +64,21 @@ public class PruebaAvisador {
         ver(viaje(con(z(N, 60)), 45, 60, 2000, 1000, 0, true), "anda aunque el GPS no dé velocidad ni rumbo", bien);
         double[] cerca = Punto.correr(LAT, LON, 45, 60);
         ver(viaje(con(z(45, 80), new Zona("z" + n++, cerca[0], cerca[1], N, 60, false)), 45, 70, 2000, 1000, 0, false), "dos juntos son uno y vale el propio",
-                "Radar a 500 metros. Máxima 80.", "Radar a 300 metros. Máxima 80.", "Radar a 50 metros. Máxima 80.");
+                "Radar a 500 metros. Máxima 80.", bien[1], bien[2], bien[3]);
         double[] lejos = Punto.correr(LAT, LON, 45, 1000);
-        ver(viaje(con(z(N, 60), new Zona("z" + n++, lejos[0], lejos[1], N, 60, false)), 45, 60, 2000, 1500, 0, false), "dos a 1 km, cada uno sus tres",
-                bien[0], bien[1], bien[2], bien[0], bien[1], bien[2]);
+        ver(viaje(con(z(N, 60), new Zona("z" + n++, lejos[0], lejos[1], N, 60, false)), 45, 60, 2000, 1500, 0, false), "dos a 1 km, cada uno los suyos",
+                bien[0], bien[1], bien[2], bien[3], bien[0], bien[1], bien[2], bien[3]);
         Avisador a = con(z(N, 60));
         viaje(a, 45, 60, 2000, 2000, 0, false);
         ver(viaje(a, 225, 60, 2000, 1000, 0, false), "al volver a pasar avisa de nuevo", bien);
-        ver(viaje(con(new Zona("z" + n++, LAT, LON, N, 0, true)), 0, 50, 1000, 500, 0, false), "cámara", "Cámara a 500 metros.", "Cámara a 300 metros.", "Cámara a 50 metros.");
+        ver(viaje(con(new Zona("z" + n++, LAT, LON, N, 0, true)), 0, 50, 1000, 500, 0, false), "cámara", "Cámara a 500 metros.", bien[1], bien[2], bien[3]);
         ver(viaje(con(z(N, 60)), 0, 5, 200, 100, 0, false), "caminando no habla");
         // Lo marco 150 m adelante y sigo viaje.
         a = con();
         viaje(a, 45, 40, 600, -150, 0, false);
         a.zonas(new ArrayList<>(Arrays.asList(z(45, 60))));
-        ver(viaje(a, 45, 40, 120, 500, 0, false), "recién marcado y todavía adelante", "Radar a 100 metros. Máxima 60.", "Radar a 50 metros. Máxima 60.");
-        ver(viaje(con(z(N, 60)), 45, 50, 350, 500, 0, false), "si aparece a 350 dice lo que falta", "Radar a 350 metros. Máxima 60.", "Radar a 300 metros. Máxima 60.", "Radar a 50 metros. Máxima 60.");
+        ver(viaje(a, 45, 40, 120, 500, 0, false), "recién marcado y todavía adelante", "Radar a 100 metros. Máxima 60.", bien[3]);
+        ver(viaje(con(z(N, 60)), 45, 50, 350, 500, 0, false), "si aparece a 350 dice lo que falta", "Radar a 300 metros. Máxima 60.", bien[2], bien[3]);
 
         preguntas(1, "pregunta una vez al pasar", con(z(N, 60)), 45, 110, 2000, 1000, 0);
         preguntas(1, "también a 160", con(z(N, 60)), 45, 160, 2000, 1000, 0);

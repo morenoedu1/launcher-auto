@@ -94,6 +94,7 @@ public final class Principal extends Activity implements LocationListener {
     private Temperatura temperatura;
     private List<Estilo> estilos = new ArrayList<>();
     private Navegacion navegacion;
+    private int senales = -1;
     private int segundos;
     private boolean pidiendo;
     private final Handler reloj = new Handler(Looper.getMainLooper());
@@ -242,6 +243,14 @@ Locale ar = new Locale("es", "AR");
         motor.fecha = new SimpleDateFormat("d 'de' MMM", ar).format(new Date()).replace(".", "");
         motor.temperatura = temperatura.actual();
         motor.radarCerca = Radares.elQueViene();
+        if (senales != DelTelefono.cambios) {
+            senales = DelTelefono.cambios;
+            new Thread(() -> {
+                List<double[]> s = new ArrayList<>();
+                for (Zona z : Radares.todos(this)) s.add(new double[]{(z.lon + 180) * Mapa.UNI, (z.lat + 90) * Mapa.UNI, z.limite, z.camara ? 1 : 0});
+                motor.senales = s;
+            }).start();
+        }
         motor.volumen = Locutor.volumen(this);
         motor.nav = navegacion.nav;
         if (navegacion.simulando && navegacion.nav != null) {

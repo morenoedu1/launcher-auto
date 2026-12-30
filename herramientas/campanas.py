@@ -41,3 +41,4 @@ if __name__ == "__main__":
     guardar(aca + "/campana2.wav", sumar([(k * .55 + a, toque(n, f, .9, .26)) for k in range(2) for a, n, f in ((0, SOL, .7), (.17, DO, 1))]))
     guardar(aca + "/campana3.wav", sumar([(k * .55 + a, toque(n, f, .9, .26)) for k in range(3) for a, n, f in ((0, SOL, .7), (.17, DO, 1))]))
     guardar(aca + "/campana_pasado.wav", toque(DO, 1, .8, .22))
+    guardar(aca + "/pip.wav", sumar([(k * .2, toque(DO * 1.335, 1, .17, .12)) for k in range(3)]), .95)

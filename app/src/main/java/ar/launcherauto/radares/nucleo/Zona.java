@@ -12,7 +12,7 @@ public final class Zona {
     int dicho;
     /** Lo más cerca que pasó, desde que se avisó. */
     double minimo = Double.MAX_VALUE;
-    boolean preguntado;
+    boolean preguntado, paso;
 
     /** rumbo: hacia dónde van los autos que controla, o NaN si son los dos lados. limite: 0 si no se sabe. */
     public Zona(String id, double lat, double lon, double rumbo, int limite, boolean camara) {

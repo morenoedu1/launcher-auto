@@ -5,6 +5,7 @@ import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
 import android.media.SoundPool;
 import android.media.audiofx.LoudnessEnhancer;
@@ -62,8 +63,9 @@ final class Locutor {
         foco = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(como).build();
         pausa = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(como).build();
         campanas = new SoundPool.Builder().setMaxStreams(3).setAudioAttributes(como).build();
-        try (AssetFileDescriptor a = c.getAssets().openFd("sonidos/campana_pasado.wav")) {
+        try (AssetFileDescriptor a = c.getAssets().openFd("sonidos/campana_pasado.wav"); AssetFileDescriptor b = c.getAssets().openFd("sonidos/pip.wav")) {
             campana = campanas.load(a, 1);
+            pip = campanas.load(b, 1);
         } catch (IOException e) {
             Log.w("Indicaciones", "No sonó la campanita", e);
         }
@@ -81,6 +83,7 @@ final class Locutor {
     static int fuerza(Context c) { return Math.max(0, Math.min(2, c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("radaresFuerza", 1))); }
 
     private void pedir(AudioFocusRequest r) {
+        h.removeCallbacks(soltarYa);
         AudioFocusRequest antes = tengo;
         tengo = r;
         audio.requestAudioFocus(r);
@@ -92,7 +95,37 @@ final class Locutor {
         if (!frases.isEmpty()) Log.i("Indicaciones", String.join(" ", frases));
     }
 
-    /** Una campanita y la frase, o sólo campanitas: una, dos o tres según lo cerca que esté. */
+    /** Segundos desde que se pide cada aviso, a 500, 300, 150 y 50 metros, hasta que se termina de oír el número. */
+    double[] habla() {
+        if (!radaresHablados(c)) return new double[]{.4, .4, .4, .4};
+        return new double[]{.2 + dura("sonidos/campana1.wav") + dura("voz/radar_500.ogg"), .45 + dura("voz/faltan_300.ogg"), .45 + dura("voz/faltan_150.ogg"), .45 + dura("voz/faltan_50.ogg")};
+    }
+
+    private double dura(String archivo) {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try (AssetFileDescriptor a = c.getAssets().openFd(archivo)) {
+            r.setDataSource(a.getFileDescriptor(), a.getStartOffset(), a.getLength());
+            return Integer.parseInt(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)) / 1000.;
+        } catch (IOException | RuntimeException e) {
+            Log.w("Indicaciones", "No pude medir " + archivo);
+            return 1.2;
+        } finally {
+            try { r.release(); } catch (Exception e) { Log.w("Indicaciones", e); }
+        }
+    }
+
+    /** Justo en el radar: pip pip pip, y nada más. */
+    void pasando() {
+        Log.i("Indicaciones", "radar: pip pip pip");
+        h.post(() -> {
+            sacar(RADAR);
+            if (tengo == null) pedir(foco);
+            campanas.play(pip, 1, 1, 2, 0, 1);
+            h.postDelayed(() -> { if (ahora == null) empezar(); }, 900);
+        });
+    }
+
+    /** La frase, con una campanita antes si es el primer aviso; o sólo campanitas: una, dos o tres según lo cerca que esté. */
     void radar(String texto) {
         if (radaresHablados(c)) {
             List<String> l = Frases.clips(texto);
@@ -100,20 +133,10 @@ final class Locutor {
             h.post(() -> {
                 sacar(RADAR);
                 for (int i = l.size() - 1; i >= 0; i--) cola.addFirst(new Frase("voz/" + l.get(i) + ".ogg", RADAR));
-                // encima del radar, o si ya viene sonando, la frase va directo
-                if (Frases.toques(texto) < 3 && !sonando) cola.addFirst(new Frase("sonidos/campana1.wav", RADAR));
+                if (!texto.startsWith("A ") && !sonando) cola.addFirst(new Frase("sonidos/campana1.wav", RADAR));
                 empezar();
             });
         } else decir(RADAR, Collections.singletonList("campana" + Frases.toques(texto)), "sonidos/%s.wav");
-    }
-
-    /** Espera su turno: no corta el aviso que esté sonando. */
-    void preguntar(boolean camara) {
-        if (!radaresHablados(c)) return;
-        h.post(() -> {
-            cola.add(new Frase("voz/sigue_" + (camara ? "camara" : "radar") + ".ogg", RADAR));
-            empezar();
-        });
     }
 
     void radaresPrendidos() {
@@ -148,7 +171,7 @@ final class Locutor {
     private void empezar() {
         if (ahora != null) return;
         // a la música le lleva un instante callarse: sin esta espera se pierde la primera palabra
-        if (tengo == null && !cola.isEmpty() && cola.peek().tipo == VIAJE && pausaMusica(c)) {
+        if (tengo != pausa && !cola.isEmpty() && cola.peek().archivo.startsWith("voz/") && pausaMusica(c)) {
             pedir(pausa);
             h.postDelayed(() -> { if (ahora == null) seguir(); }, 350);
         } else seguir();
@@ -156,6 +179,7 @@ final class Locutor {
 
     private void seguir() {
         Frase f = ahora = cola.poll();
+        if (f != null) ultimo = f.tipo;
         if (f == null) {
             soltar();
             return;
@@ -210,13 +234,24 @@ final class Locutor {
         soltarRefuerzo();
         if (ahora != null) return;
         if (sonando) { if (tengo == pausa) pedir(foco); return; } // la campanita sigue: que vuelva la música, baja
+        // los avisos de radar vienen seguidos: que la música no arranque y se corte entre uno y otro
+        if (tengo == pausa && ultimo == RADAR) {
+            h.removeCallbacks(soltarYa);
+            h.postDelayed(soltarYa, 1500);
+        } else dejarFoco();
+    }
+
+    private int ultimo;
+    private final Runnable soltarYa = () -> { if (ahora == null && !sonando) dejarFoco(); };
+
+    private void dejarFoco() {
         if (tengo != null) audio.abandonAudioFocusRequest(tengo);
         tengo = null;
     }
 
     // ---- la campanita de ir pasado de velocidad ----
     private final SoundPool campanas;
-    private int campana, cada, toques;
+    private int campana, pip, cada, toques;
     private long hasta;
     private boolean sonando;
     private final Runnable otro = this::repetir;

@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -47,6 +48,7 @@ public final class Radares extends Service implements LocationListener {
     private int cargados = -1;
     private long pedidos = -400000; // que el primero salga aunque el equipo recién arranque
     private static double[] adelante;
+    private final Handler despues = new Handler(Looper.getMainLooper());
     private static long cuando;
 
     /** El radar que viene, como lo da el avisador, o null. */
@@ -114,6 +116,7 @@ public final class Radares extends Service implements LocationListener {
         }
         if (cargados == DelTelefono.cambios) return;
         cargados = DelTelefono.cambios;
+        avisador.habla(voz.habla());
         List<Zona> l = todos(this);
         Log.i("Radares", l.size() + " radares cargados");
         avisador.zonas(l);
@@ -177,10 +180,24 @@ public final class Radares extends Service implements LocationListener {
         }
         preparar();
         if (!firme) return; // con una ubicación aproximada no se sabe a qué velocidad ni por dónde: avisaría mal
-        String t = avisador.mover(new Punto(l.getLatitude(), l.getLongitude(), l.getSpeed(), rumbo, l.getElapsedRealtimeNanos() / 1000000));
+        long ms = l.getElapsedRealtimeNanos() / 1000000;
+        double lat = l.getLatitude(), lon = l.getLongitude();
+        if (!Double.isNaN(rumbo)) { // desde que el GPS la midió, el auto ya avanzó
+            double[] q = Punto.correr(lat, lon, rumbo, l.getSpeed() * Math.max(0, Math.min(2000, ahora - ms)) / 1000);
+            lat = q[0];
+            lon = q[1];
+        }
+        String t = avisador.mover(new Punto(lat, lon, l.getSpeed(), rumbo, ms));
         if (t != null) {
             Log.i("Radares", "aviso: " + t);
-            voz.radar(t);
+            despues.removeCallbacksAndMessages(null);
+            despues.postDelayed(() -> { if (voz != null) voz.radar(t); }, (long) (avisador.espera() * 1000));
+        }
+        double paso = avisador.paso();
+        if (paso >= 0) {
+            Log.i("Radares", "paso por el radar");
+            despues.removeCallbacksAndMessages(null);
+            despues.postDelayed(() -> { if (voz != null) voz.pasando(); }, (long) (paso * 1000));
         }
         List<Zona> pasados = avisador.pasados();
         if (!pasados.isEmpty() && Respuestas.hayQuePreguntar(this, pasados)) {
@@ -206,6 +223,7 @@ public final class Radares extends Service implements LocationListener {
     }
 
     private void callar() {
+        despues.removeCallbacksAndMessages(null);
         if (voz == null) return;
         voz.alarma(0);
         voz.callar(Locutor.RADAR);
