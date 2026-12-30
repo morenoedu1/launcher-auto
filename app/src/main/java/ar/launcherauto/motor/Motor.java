@@ -397,9 +397,9 @@ public final class Motor {
         if (!entero) g.recortarCirculo(CX, CY, rx);
         dibujarMapa(g, dt);
         luces(dt);
-        senales(g);
         if (mira == null) dibujarAuto(g);
-        else maniobra(g);
+        senales(g); // encima del auto: a alta velocidad lo taparía justo antes de llegar
+        if (mira != null) maniobra(g);
         if (rx == R) for (int i = 0; i < 5; i++) g.arco(CX, CY, R - 2 - i * 3, 5, 0, 360, (40 - i * 8) << 24);
         if (!entero) g.volver();
     }

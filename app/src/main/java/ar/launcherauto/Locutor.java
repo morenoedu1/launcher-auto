@@ -242,7 +242,9 @@ final class Locutor {
     }
 
     private int ultimo;
-    private final Runnable soltarYa = () -> { if (ahora == null && !sonando) dejarFoco(); };
+    private final Runnable soltarYa = this::soltarSiCallo;
+
+    private void soltarSiCallo() { if (ahora == null && !sonando) dejarFoco(); }
 
     private void dejarFoco() {
         if (tengo != null) audio.abandonAudioFocusRequest(tengo);
