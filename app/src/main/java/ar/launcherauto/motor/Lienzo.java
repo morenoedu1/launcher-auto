@@ -32,6 +32,8 @@ public interface Lienzo {
     void familia(int i);
     /** Una imagen de la carpeta de estilos, estirada a ese rectángulo. */
     void imagen(String nombre, float x, float y, float w, float h);
+    /** Una capa de la foto del auto: base, posicion, stop, izquierda o derecha. */
+    void auto(String capa, float x, float y, float w, float h);
     /** Ícono del botón i, centrado. */
     void icono(int i, float cx, float cy, float lado);
     /** Tapa del disco cubriendo el rectángulo. Falso si no hay. */

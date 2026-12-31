@@ -109,6 +109,14 @@ public class Prueba implements Lienzo {
             g.drawImage(im, new AffineTransform(w / im.getWidth(), 0, 0, h / im.getHeight(), x, y), null);
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
+    public void auto(String n, float x, float y, float w, float h) {
+        try {
+            BufferedImage im = hechas.get("auto/" + n);
+            if (im == null) hechas.put("auto/" + n, im = ImageIO.read(new File("app/src/main/assets/auto/" + n + ".png")));
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(im, new AffineTransform(w / im.getWidth(), 0, 0, h / im.getHeight(), x, y), null);
+        } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
     public float anchoTecno(String s, float t) { return fam > 0 || tecno == null ? ancho(s, t, true) : (float) g.getFontMetrics(tecno.deriveFont(t)).getStringBounds(s, g).getWidth(); }
     public void icono(int i, float x, float y, float l) { caja(x - l / 2, y - l / 2, l, l, l * .24f, new int[]{0xFFF5A623, 0xFFE8473B, 0xFF4FD183, 0xFF5AA9FF, 0xFFC3CCD4, 0xFFA98BFF}[i]); }
     public void recortarCirculo(float x, float y, float r) { pila.push(new Object[]{g.getClip(), g.getTransform()}); g.clip(new Ellipse2D.Float(x - r, y - r, 2 * r, 2 * r)); }

@@ -200,6 +200,25 @@ final class Pintor implements Lienzo {
         c.drawBitmap(b, null, q, p);
     }
 
+    private static final java.util.HashMap<String, Bitmap> capas = new java.util.HashMap<>();
+
+    @Override public void auto(String capa, float x, float y, float w, float h) {
+        Bitmap b = capas.get(capa);
+        if (b == null) {
+            try (InputStream s = archivos.open("auto/" + capa + ".png")) {
+                b = BitmapFactory.decodeStream(s);
+            } catch (IOException e) {
+                Log.w("Auto", e);
+            }
+            if (b == null) return;
+            b.setHasMipMap(true); // se achica bastante: sin esto se ve dentado
+            capas.put(capa, b);
+        }
+        q.set(x, y, x + w, y + h);
+        relleno(0xFF000000).setFilterBitmap(true);
+        c.drawBitmap(b, null, q, p);
+    }
+
     private Paint letraTecno(float tam) {
         if (familia > 0) {
             letra(tam, true);

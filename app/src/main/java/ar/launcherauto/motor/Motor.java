@@ -990,8 +990,34 @@ public final class Motor {
         parpadeo = giro != antes ? 0 : (parpadeo + dt) % .8;
     }
 
+    /** Con la foto del auto de verdad, o dibujado del color elegido. */
+    public boolean foto = true;
+
+    private void autoReal(Lienzo g) {
+        float w = (float) Math.max(96, Math.min(136, 136 - (alto - 340) * .06)), x = 0, y = -2, h = 188.7f;
+        g.guardar(CX - w / 2, AUTO_Y - w * .55f, w / 200);
+        if (esNoche) {
+            g.guardar(0, 32, 1); // los haces salen de adelante del techo, que los tapa
+            faros(g);
+            g.volver();
+        }
+        g.brillo(100, 110, 132, 122, 0x99000000);
+        g.ovalo(100, 178, 104, 20, 0x880B0D10);
+        g.auto("base", x, y, 200, h);
+        if (esNoche || freno) g.auto("posicion", x, y, 200, h);
+        if (freno) g.auto("stop", x, y, 200, h);
+        if (esNoche || freno) for (int i = 20; i < 200; i += 159) g.brillo(i, 103, freno ? 62 : 44, freno ? 48 : 32, freno ? 0x90FF2A1A : 0x50FF2A1A);
+        if (freno) g.brillo(102.5f, 38, 48, 16, 0x80FF2A1A);
+        if (giro != 0 && parpadeo < .42) {
+            g.auto(giro < 0 ? "izquierda" : "derecha", x, y, 200, h);
+            g.brillo(giro < 0 ? 12 : 189, 112, 60, 44, 0xD0FFA51E);
+        }
+        g.volver();
+    }
+
     /** Visto de atrás y de arriba. Medidas en doscientos avos del ancho; la trompa queda hacia y = -14. */
     private void dibujarAuto(Lienzo g) {
+        if (foto) { autoReal(g); return; }
         int claro = mezcla(auto, 0xFFFFFFFF, .34), brillo = mezcla(auto, 0xFFFFFFFF, .58), oscuro = mezcla(auto, 0xFF000000, .5), junta = mezcla(auto, 0xFF000000, .68);
         float w = (float) Math.max(92, Math.min(132, 132 - (alto - 340) * .06)), e = w / 200;
         g.guardar(CX - w / 2, AUTO_Y - w * .55f, e);
