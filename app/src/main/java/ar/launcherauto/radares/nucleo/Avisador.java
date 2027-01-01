@@ -20,8 +20,8 @@ public final class Avisador {
 
     /** Cuánto esperar para decir lo que devolvió mover(), así el número se escucha justo a esa distancia. */
     public double espera() { return espera; }
-    /** Se puede volver a avisar recién cuando quedó así de lejos. */
-    private static final double REARME = 1500;
+    /** Vuelve a estar listo para avisar cuando lo dejé atrás estos metros, o cuando me alejé estos otros para cualquier lado. */
+    private static final double DEJADO = 60, LEJOS = 150;
     /** Radares tan juntos se avisan como uno solo. */
     private static final double JUNTOS = 150;
     /** Pasó de verdad por el radar si estuvo así de cerca, y ya lo dejó atrás al alejarse estos metros. */
@@ -53,7 +53,9 @@ public final class Avisador {
             if (z.fase == 0) continue;
             double d = Punto.distancia(p.lat, p.lon, z.lat, z.lon);
             z.minimo = Math.min(z.minimo, d);
-            if (d > REARME) {
+            boolean atras = p.vel >= VEL_MINIMA && !Double.isNaN(p.rumbo) && diferencia(p.rumbo, Punto.hacia(p.lat, p.lon, z.lat, z.lon)) > 90;
+            boolean contado = z.preguntado || z.minimo > PEGADO || !mismoLado(p, z); // primero, que pasados() lo cuente
+            if (d > z.minimo + LEJOS || atras && contado && d > z.minimo + DEJADO) {
                 z.fase = 0;
                 z.minimo = Double.MAX_VALUE;
                 z.preguntado = false;
@@ -84,7 +86,8 @@ public final class Avisador {
                 }
             }
         }
-        double tarda = primero ? habla[0] : habla[fase - 1];
+        // si aparece cerca, como al doblar una esquina, va sin campanita para no perder tiempo
+        double tarda = !primero ? habla[fase - 1] : dMejor < 230 ? habla[2] + .6 : habla[0];
         espera = Math.max(0, (dMejor - FASES[fase - 1]) / p.vel - tarda);
         // a cuánto va a estar cuando se escuche el número
         double oye = dMejor - p.vel * (espera + tarda);

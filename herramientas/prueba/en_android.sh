@@ -86,7 +86,6 @@ grep -q "alarma: pasado" $V/radares.txt; grep -q "alarma: fin" $V/radares.txt
 adb shell dumpsys activity services ar.launcherauto | grep -m1 "isForeground=true"
 # otra vez el mismo radar, con el launcher a la vista: cartel, "ya no está" y no avisa más
 adb shell am start -W -n ar.launcherauto/.Principal; sleep 2
-adb emu geo fix -61.977694 -33.7400 90 8 43 > /dev/null; sleep 2
 for i in $(seq 10 40); do
   adb emu geo fix -61.977694 "$(python3 -c "print(-33.712083 + (-700 + $i * 22) / 111195)")" 90 8 43 > /dev/null
   sleep 1

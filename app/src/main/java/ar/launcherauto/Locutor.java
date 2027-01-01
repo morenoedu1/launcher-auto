@@ -133,7 +133,7 @@ final class Locutor {
             h.post(() -> {
                 sacar(RADAR);
                 for (int i = l.size() - 1; i >= 0; i--) cola.addFirst(new Frase("voz/" + l.get(i) + ".ogg", RADAR));
-                if (!texto.startsWith("A ") && !sonando) cola.addFirst(new Frase("sonidos/campana1.wav", RADAR));
+                if (!texto.startsWith("A ") && !texto.matches("\\S+ a (50|100|150|200) metros.*") && !sonando) cola.addFirst(new Frase("sonidos/campana1.wav", RADAR));
                 empezar();
             });
         } else decir(RADAR, Collections.singletonList("campana" + Frases.toques(texto)), "sonidos/%s.wav");

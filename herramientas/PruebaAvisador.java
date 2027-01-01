@@ -80,6 +80,22 @@ public class PruebaAvisador {
         ver(viaje(a, 45, 40, 120, 500, 0, false), "recién marcado y todavía adelante", "Radar a 100 metros. Máxima 60.", bien[3]);
         ver(viaje(con(z(N, 60)), 45, 50, 350, 500, 0, false), "si aparece a 350 dice lo que falta", "Radar a 300 metros. Máxima 60.", bien[2], bien[3]);
 
+        for (double esquina : new double[]{280, 200, 120, 70}) for (int v : new int[]{20, 40, 60}) vueltas(esquina, v, N);
+        vueltas(200, 40, 0);
+        // pasa, da la vuelta en U a 100 metros y vuelve
+        a = con(z(N, 60));
+        recorrer(a, 40, new double[][]{{0, -800}, {0, 100}, {12, 100}, {12, -300}});
+        if (avisos != 2 || pips != 2) throw new AssertionError("vuelta en U: " + avisos + " avisos, " + pips + " pips");
+        // avisado, dobla antes de llegar y vuelve a entrar
+        a = con(z(N, 60));
+        recorrer(a, 40, new double[][]{{0, -800}, {0, -200}, {150, -200}, {150, -400}, {0, -400}, {0, 300}});
+        if (avisos != 2 || pips != 1) throw new AssertionError("dobla y vuelve: " + avisos + " avisos, " + pips + " pips");
+        // una curva suave o frenar y arrancar no lo repiten
+        a = con(z(N, 60));
+        recorrer(a, 50, new double[][]{{-250, -700}, {-60, -450}, {0, -200}, {0, 600}});
+        if (avisos != 1 || pips != 1) throw new AssertionError("curva: " + avisos + " avisos, " + pips + " pips");
+        System.out.println("bien: vuelta en U, doblar antes y curva");
+
         preguntas(1, "pregunta una vez al pasar", con(z(N, 60)), 45, 110, 2000, 1000, 0);
         preguntas(1, "también a 160", con(z(N, 60)), 45, 160, 2000, 1000, 0);
         preguntas(1, "y con el radar a 30 m al costado", con(z(N, 60)), 45, 60, 2000, 1000, 30);
@@ -89,6 +105,38 @@ public class PruebaAvisador {
         if (juntos != 2) throw new AssertionError("tenía que valer para los dos: " + juntos);
         preguntas(1, "si el otro es del sentido contrario no lo toca", con(z(45, 60), new Zona("z" + n++, cerca[0], cerca[1], 225, 60, false)), 45, 60, 2000, 1000, 0);
         if (juntos != 1) throw new AssertionError("tocó el del otro lado");
+    }
+    static int avisos, pips;
+    /** Sigue una línea quebrada, en metros al este y al norte del radar. */
+    static void recorrer(Avisador a, double kmh, double[][] q) {
+        avisos = pips = 0;
+        double v = kmh / 3.6, resto = 0;
+        for (int i = 1; i < q.length; i++) {
+            double dx = q[i][0] - q[i - 1][0], dy = q[i][1] - q[i - 1][1], l = Math.hypot(dx, dy), r = (Math.toDegrees(Math.atan2(dx, dy)) + 360) % 360;
+            double s = resto;
+            for (; s < l; s += v) {
+                double[] p = Punto.correr(LAT, LON, 0, q[i - 1][1] + dy * s / l);
+                p = Punto.correr(p[0], p[1], 90, q[i - 1][0] + dx * s / l);
+                String t = a.mover(new Punto(p[0], p[1], v, r, reloj += 1000));
+                if (t != null && !t.startsWith("A ")) avisos++;
+                if (a.paso() >= 0) pips++;
+                a.pasados();
+            }
+            resto = s - l;
+        }
+    }
+    /** Cuatro pasadas seguidas dando la vuelta manzana, entrando a la calle del radar a "esquina" metros. */
+    static void vueltas(double esquina, int kmh, double rumbo) {
+        Avisador a = con(z(rumbo, 60));
+        recorrer(a, kmh, new double[][]{{0, -900}, {0, 100}});
+        int ta = avisos, tp = pips;
+        for (int i = 0; i < 3; i++) {
+            recorrer(a, kmh, new double[][]{{0, 100}, {110, 100}, {110, -esquina}, {0, -esquina}, {0, 100}});
+            ta += avisos;
+            tp += pips;
+        }
+        if (ta != 4 || tp != 4) throw new AssertionError("vueltas a " + esquina + " m, " + kmh + " km/h: " + ta + " avisos y " + tp + " pips");
+        System.out.println("bien: 4 pasadas doblando a " + esquina + " m del radar a " + kmh + " km/h: 4 avisos, 4 pips");
     }
     static void preguntas(int espera, String que, Avisador a, double rumbo, double kmh, double desde, double hasta, double costado) {
         preguntas = 0;
