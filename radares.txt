@@ -1,0 +1,11 @@
+--------- beginning of main
+--------- beginning of system
+01-02 05:05:45.977  3562  3562 I Radares : 1390 radares cargados
+01-02 05:06:01.236  3562  3562 I Radares : aviso: Radar a 500 metros. Máxima 60. Bajá la velocidad.
+01-02 05:06:01.236  3562  3562 I Radares : alarma: pasado de velocidad
+01-02 05:06:12.237  3562  3562 I Radares : aviso: A 300 metros. Bajá la velocidad.
+01-02 05:06:18.238  3562  3562 I Radares : aviso: A 150 metros. Bajá la velocidad.
+01-02 05:06:23.239  3562  3562 I Radares : aviso: A 50 metros.
+01-02 05:06:27.239  3562  3562 I Radares : paso por el radar
+01-02 05:06:28.239  3562  3562 I Radares : alarma: fin
+01-02 05:06:31.240  3562  3562 I Radares : pregunta: ¿Sigue ahí el radar? (notificación)

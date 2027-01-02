@@ -1,0 +1,6 @@
+01-02 05:06:56.639  3562  3562 I Radares : aviso: A 50 metros.
+01-02 05:07:00.716  3562  3562 I Radares : paso por el radar
+01-02 05:07:01.734  3562  3562 I Radares : alarma: fin
+01-02 05:07:04.786  3562  3562 I Radares : pregunta: ¿Sigue ahí el radar?
+01-02 05:07:14.515  3562  3562 I Radares : respuesta: no está
+01-02 05:07:15.266  3562  3562 I Radares : 1389 radares cargados

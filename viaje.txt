@@ -1,0 +1,26 @@
+--------- beginning of main
+--------- beginning of system
+01-02 05:04:47.425  3562  3600 I Destino : 4264 estaciones de servicio en 165 ms
+01-02 05:06:01.614  3562  3562 I Indicaciones: radar: radar_500 maxima_60 baja
+01-02 05:06:12.504  3562  3562 I Indicaciones: radar: faltan_300 baja
+01-02 05:06:19.030  3562  3562 I Indicaciones: radar: faltan_150 baja
+01-02 05:06:23.836  3562  3562 I Indicaciones: radar: faltan_50
+01-02 05:06:27.687  3562  3562 I Indicaciones: radar: pip pip pip
+01-02 05:06:41.375  3562  3562 I Indicaciones: radar: radar_350 maxima_60
+01-02 05:06:45.752  3562  3562 I Indicaciones: radar: faltan_300 baja
+01-02 05:06:52.388  3562  3562 I Indicaciones: radar: faltan_150 baja
+01-02 05:06:57.267  3562  3562 I Indicaciones: radar: faltan_50
+01-02 05:07:01.172  3562  3562 I Indicaciones: radar: pip pip pip
+01-02 05:07:24.908  4177  4212 I Destino : 4264 estaciones de servicio en 274 ms
+01-02 05:07:49.218  4353  4391 I Destino : 4264 estaciones de servicio en 220 ms
+01-02 05:08:05.320  4442  4476 I Destino : 4264 estaciones de servicio en 145 ms
+01-02 05:08:32.099  4442  4476 I Destino : búsqueda: 0 en 333 ms
+01-02 05:08:55.715  4442  4476 I Destino : 2615 m en 19 ms
+01-02 05:08:55.716  4442  4476 I Destino : asfalto 2615 m, tierra 0 m, sin datos 0 m, peajes 0
+01-02 05:08:55.727  4442  4442 I Indicaciones: camino_asfalto
+01-02 05:09:09.537  4442  4476 I Destino : búsqueda: 0 en 52 ms
+01-02 05:09:14.365  4442  4476 I Destino : búsqueda: 25 en 84 ms
+01-02 05:09:23.630  4442  4476 I Destino : 161413 m en 82 ms
+01-02 05:09:23.631  4442  4476 I Destino : asfalto 161413 m, tierra 0 m, sin datos 0 m, peajes 0
+01-02 05:09:23.644  4442  4442 I Indicaciones: camino_asfalto camino_radares
+01-02 05:09:35.518  4442  4442 I Indicaciones: empezamos

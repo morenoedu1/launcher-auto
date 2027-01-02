@@ -1,0 +1,5 @@
+01-02 05:12:01.715  5555  5555 I Destino : dicho: [casa]
+01-02 05:12:01.808  5555  5595 I Destino : 2615 m en 27 ms
+01-02 05:12:01.809  5555  5595 I Destino : asfalto 2615 m, tierra 0 m, sin datos 0 m, peajes 0
+01-02 05:12:01.818  5555  5555 I Indicaciones: camino_asfalto
+01-02 05:12:10.320  5555  5555 I Indicaciones: empezamos

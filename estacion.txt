@@ -1,0 +1,4 @@
+01-02 05:08:05.320  4442  4476 I Destino : 4264 estaciones de servicio en 145 ms
+01-02 05:11:38.406  5555  5595 I Destino : 4264 estaciones de servicio en 190 ms
+01-02 05:12:53.408  5555  5595 I Destino : 17 estaciones en el camino, 116 km de ruta nacional
+01-02 05:13:03.333  5555  5555 I Destino : parada en -61.857299999999995 -33.64666, después Rosario

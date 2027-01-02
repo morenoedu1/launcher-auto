@@ -1,0 +1,10 @@
+--------- beginning of main
+--------- beginning of system
+01-02 05:04:47.249  3562  3562 I Antena  : prendida, cada 0 ms
+01-02 05:04:47.262  3562  3562 I Antena  : señal a los 0 s, con 0 satélites
+01-02 05:07:24.620  4177  4177 I Antena  : prendida, cada 0 ms
+01-02 05:07:24.661  4177  4177 I Antena  : señal a los 0 s, con 0 satélites
+01-02 05:07:48.973  4353  4353 I Antena  : prendida, cada 0 ms
+01-02 05:07:49.799  4353  4353 I Antena  : señal a los 0 s, con 1 satélites
+01-02 05:08:05.149  4442  4442 I Antena  : prendida, cada 0 ms
+01-02 05:08:06.071  4442  4442 I Antena  : señal a los 0 s, con 1 satélites

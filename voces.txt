@@ -1,0 +1,7 @@
+--------- beginning of main
+--------- beginning of system
+01-02 05:06:01.614  3562  3562 I Indicaciones: radar: radar_500 maxima_60 baja
+01-02 05:06:12.504  3562  3562 I Indicaciones: radar: faltan_300 baja
+01-02 05:06:19.030  3562  3562 I Indicaciones: radar: faltan_150 baja
+01-02 05:06:23.836  3562  3562 I Indicaciones: radar: faltan_50
+01-02 05:06:27.687  3562  3562 I Indicaciones: radar: pip pip pip

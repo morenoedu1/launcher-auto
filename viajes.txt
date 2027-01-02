@@ -1,0 +1,337 @@
+
+== Venado, centro a Ruta 8: 3.3 km, 0 h 05 en 0.1 s
+Todo por asfalto.
+Peajes: no figura ninguno.
+  [camino_asfalto]
+  km    0.33  doblá a la izquierda: Belgrano
+  km    0.45  doblá a la derecha: Marconi
+  km    2.78  doblá a la izquierda: Roberto Cavanagh
+  km    3.28  llegás
+  4 maniobras. Memoria: 25 MB
+
+== Venado a Rosario: 169.0 km, 1 h 48 en 0.1 s
+Todo por asfalto.
+Peajes: no figura ninguno.
+  [camino_asfalto]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 1: Ruta Nacional 33
+  km   93.33  rotonda, salida 2: Ruta Nacional 33 Ruta del Desierto Doctor Adolfo Alsina
+  km  153.83  mantenete a la derecha: Av. Manuel Belgrano
+  km  153.95  mantenete a la izquierda: Ruta Nacional 33
+  km  156.14  rotonda, salida 2: Av. José de San Martín
+  km  164.98  doblá a la izquierda: Av. Francia
+  km  165.37  doblá a la derecha: Av. Carlos Pellegrini
+  km  166.52  rotonda, salida 3: Bv. Nicasio Oroño
+  km  167.23  doblá a la derecha: Mendoza
+  km  168.53  doblá a la izquierda: Bartolomé Mitre
+  km  169.04  llegás
+  16 maniobras. Memoria: 26 MB
+
+== Venado a Córdoba: 445.7 km, 4 h 23 en 0.1 s
+Todo por asfalto.
+Peajes: 4, en los km 15, 286, 359 y 433 del viaje.
+  [camino_asfalto, camino_peajes]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 2: Ruta Nacional 8
+  km  134.11  rotonda, salida 2: Ruta Nacional 8
+  km  229.57  mantenete a la derecha: Ruta Nacional 36
+  km  237.92  rotonda, salida 2: Ruta Nacional 36 (Oeste)
+  km  240.06  rotonda, salida 1: Autovía Córdoba - Río Cuarto
+  km  246.52  mantenete a la derecha: Autovía Córdoba - Río Cuarto
+  km  363.01  mantenete a la derecha: Autovía Córdoba - Río Cuarto
+  km  441.50  rotonda, salida 1: Av. Vélez Sarsfield
+  km  443.53  rotonda, salida 1: Av. Ambrosio Olmos
+  km  444.14  mantenete a la izquierda: Buenos Aires
+  km  445.66  doblá a la izquierda: San Jerónimo
+  km  445.73  llegás
+  17 maniobras. Memoria: 34 MB
+
+== Venado a Buenos Aires: 370.3 km, 3 h 35 en 0.0 s
+Todo por asfalto.
+Peajes: 7, en los km 266, 301, 332, 342, 345, 346 y 366 del viaje.
+  [camino_asfalto, camino_peajes]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    1.11  doblá a la izquierda: Bv. 12 de Octubre
+  km   62.07  mantenete a la izquierda: Ruta Nacional 8
+  km   64.93  rotonda, salida 1: Ruta Nacional 8
+  km   73.27  mantenete a la derecha: Ruta Nacional 8
+  km   90.87  rotonda, salida 1: Ruta Nacional 8
+  km   94.55  rotonda, salida 2: Ruta Nacional 8
+  km  142.71  mantenete a la izquierda: Ruta Nacional 8
+  km  195.36  mantenete a la izquierda: Autopista Ruta Nacional 8
+  km  251.35  mantenete a la izquierda: Ruta Nacional 8
+  km  289.45  mantenete a la izquierda: Ruta Nacional 8
+  km  320.60  mantenete a la izquierda: Acceso Norte Ramal Pilar
+  km  347.59  mantenete a la izquierda: Acceso Norte
+  km  354.94  mantenete a la derecha: Av. Gral. Paz
+  km  355.20  mantenete a la izquierda: Av. Gral. Paz
+  km  355.72  mantenete a la derecha: Av. Gral. Paz
+  km  358.11  mantenete a la derecha: Av. Gral. Paz
+  km  370.12  mantenete a la izquierda: Av. Corrientes
+  km  370.23  doblá a la izquierda: Av. Corrientes
+  km  370.26  llegás
+  21 maniobras. Memoria: 30 MB
+
+== Venado a Bariloche: 1445.3 km, 13 h 56 en 0.1 s
+Todo por asfalto.
+Peajes: no figura ninguno.
+  [camino_asfalto]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 3: Ruta Nacional 33
+  km   99.96  rotonda, salida 2: Ruta Nacional 33
+  km  314.37  rotonda, salida 1: Ruta Nacional 5
+  km  471.90  doblá a la izquierda: Av. Circunvalación Santiago Marzo
+  km  475.27  rotonda, salida 4: Av. Juan Manuel de Rosas
+  km  548.76  mantenete a la derecha: Ruta Nacional 152
+  km  577.47  rotonda, salida 2: Ruta Nacional 152
+  km  866.57  mantenete a la izquierda: Ruta Provincial 20
+  km  866.61  mantenete a la izquierda: Ruta Nacional 151
+  km 1313.41  mantenete a la izquierda: Ruta Nacional 237
+  km 1437.44  rotonda, salida 1: Av. Comandante Luis Piedrabuena
+  km 1441.87  rotonda, salida 2: Av. 12 de Octubre
+  km 1442.77  rotonda, salida 3: Av. 12 de Octubre
+  km 1445.00  doblá a la izquierda: Puerto San Carlos
+  km 1445.09  doblá a la derecha: Eduardo May
+  km 1445.23  doblá a la izquierda: Paseo de la Ciencia "Doctor José Antonio Balseiro"
+  km 1445.25  llegás
+  33 maniobras. Memoria: 53 MB
+
+== Venado a Rufino: 100.7 km, 1 h 03 en 0.0 s
+Todo por asfalto.
+Peajes: no figura ninguno.
+  [camino_asfalto]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 3: Ruta Nacional 33
+  km   98.08  mantenete a la derecha: Pte. Juan Domingo Perón
+  km  100.30  doblá a la izquierda: Hipólito Yrigoyen
+  km  100.70  llegás
+  9 maniobras. Memoria: 56 MB
+
+== Venado a Elortondo: 45.1 km, 0 h 38 en 0.0 s
+Todo por asfalto.
+Peajes: no figura ninguno.
+  [camino_asfalto]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    1.11  doblá a la izquierda: Bv. 12 de Octubre
+  km   23.80  doblá a la izquierda: Ruta Provincial 90
+  km   43.86  doblá a la izquierda: Acceso Sergio Lustig
+  km   44.95  doblá a la derecha: Belgrano
+  km   45.13  llegás
+  7 maniobras. Memoria: 28 MB
+
+== Venado a Maggiolo: 33.8 km, 0 h 27 en 0.0 s
+Todo por asfalto.
+Peajes: 1, en el km 15 del viaje.
+  [camino_asfalto, camino_peajes]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 2: Ruta Nacional 8
+  km   27.36  doblá a la izquierda: Ruta Provincial 15
+  km   33.15  mantenete a la derecha: Ruta Provincial 15
+  km   33.46  doblá a la izquierda: Funes
+  km   33.81  llegás
+  10 maniobras. Memoria: 32 MB
+
+== Rosario a Santa Fe: 170.6 km, 1 h 47 en 0.1 s
+Todo por asfalto.
+Peajes: 2, en los km 34 y 152 del viaje.
+  [camino_asfalto, camino_peajes]
+  km    0.21  doblá a la izquierda: Santa Fe
+  km    3.34  doblá a la derecha: San Nicolás
+  km    3.97  doblá a la izquierda: Av. Alberdi
+  km    9.02  mantenete a la derecha: Bv. Gral. José Rondeau
+  km    9.15  doblá a la izquierda: Baigorria
+  km   10.42  doblá a la derecha: Boedo
+  km   39.42  mantenete a la derecha: Autopista Brigadier Estanislao López
+  km  166.67  mantenete a la izquierda: Autopista Brigadier Estanislao López
+  km  169.64  doblá a la derecha: Av. Aristóbulo del Valle
+  km  170.22  doblá a la izquierda: Cándido Pujato
+  km  170.36  doblá a la izquierda: Pedro Vittori
+  km  170.53  doblá a la derecha: Chacabuco
+  km  170.55  llegás
+  13 maniobras. Memoria: 50 MB
+
+== Venado a Chapuy: 28.3 km, 0 h 22 en 0.0 s
+Todo por asfalto.
+Peajes: no figura ninguno.
+  [camino_asfalto]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    1.11  doblá a la izquierda: Bv. 12 de Octubre
+  km   23.80  doblá a la izquierda: Ruta Provincial 90
+  km   28.26  llegás
+  5 maniobras. Memoria: 53 MB
+
+== Venado a San Eduardo: 21.4 km, 0 h 24 en 0.0 s
+Todo por asfalto.
+Peajes: no figura ninguno.
+  [camino_asfalto]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    1.11  doblá a la izquierda: Bv. 12 de Octubre
+  km    4.42  doblá a la derecha: Fortín El Zapallar
+  km   21.25  doblá a la izquierda: Chile
+  km   21.41  llegás
+  6 maniobras. Memoria: 57 MB
+
+== Buenos Aires a Mar del Plata: 413.2 km, 4 h 01 en 0.1 s
+Todo por asfalto.
+Peajes: 5, en los km 8, 30, 32, 95 y 277 del viaje.
+  [camino_asfalto, camino_peajes]
+  km    0.05  doblá a la izquierda: Av. 9 de Julio
+  km    0.15  mantenete a la izquierda: Lavalle
+  km    0.24  doblá a la izquierda: Av. 9 de Julio
+  km    2.42  mantenete a la derecha: Autopista 25 de Mayo
+  km    2.47  mantenete a la izquierda: Autopista 25 de Mayo
+  km    7.84  mantenete a la izquierda: Autopista Doctor Ricardo Balbín
+  km   20.71  mantenete a la izquierda: Autopista Doctor Ricardo Balbín
+  km   30.52  mantenete a la izquierda: Autopista Doctor Ricardo Balbín
+  km   31.35  mantenete a la derecha: Autopista Doctor Ricardo Balbín
+  km  200.63  mantenete a la izquierda: Autovía Juan Manuel Fangio
+  km  404.06  rotonda, salida 1: Av. Monseñor Zabala
+  km  404.63  rotonda, salida 2: Av. Monseñor Zabala
+  km  405.84  rotonda, salida 2: Av. Champagnat
+  km  406.84  rotonda, salida 2: Av. Champagnat
+  km  407.49  rotonda, salida 2: Av. Champagnat
+  km  408.13  rotonda, salida 3: Av. Colón
+  km  412.89  doblá a la izquierda: Lamadrid
+  km  413.16  llegás
+  18 maniobras. Memoria: 83 MB
+
+== Venado a Carmen por el campo: 16.3 km, 0 h 16 en 0.0 s
+CAMINO DE TIERRA: 1,2 km. Asfalto: 15 km.
+  •  A los 15 km: 1,2 km
+Peajes: no figura ninguno.
+  [camino_tierra]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    1.11  doblá a la izquierda: Bv. 12 de Octubre
+  km   15.15  mantenete a la derecha
+  km   16.32  llegás
+  5 maniobras. Memoria: 87 MB
+
+== Venado al campo, al norte: 18.2 km, 0 h 40 en 0.0 s
+CAMINO DE TIERRA: 6,2 km. Asfalto: 12 km.
+  •  A los 12 km: 6,2 km
+Peajes: no figura ninguno.
+  [camino_tierra]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    0.35  doblá a la derecha: Lavalle
+  km    0.59  doblá a la izquierda: Av. Yrigoyen
+  km    1.34  doblá a la derecha: Bv. 12 de Octubre
+  km    4.82  rotonda, salida 1: Ruta Nacional 33
+  km    9.96  doblá a la izquierda
+  km   18.20  llegás
+  8 maniobras. Memoria: 93 MB
+
+== Venado a Teodelina: 74.3 km, 0 h 56 en 0.0 s
+Todo por asfalto.
+Peajes: no figura ninguno.
+  [camino_asfalto]
+  km    0.09  doblá a la derecha: Moreno
+  km    0.24  doblá a la derecha: Maipú
+  km    1.11  doblá a la izquierda: Bv. 12 de Octubre
+  km   27.48  mantenete a la derecha: Ruta Provincial 94
+  km   47.41  rotonda, salida 1: Ruta Provicinal 94
+  km   71.95  doblá a la derecha: España
+  km   72.39  doblá a la derecha: Francia
+  km   72.81  doblá a la izquierda: Av. 30 de Julio
+  km   73.34  doblá a la derecha: San Martín
+  km   74.25  doblá a la izquierda: Samiento
+  km   74.33  llegás
+  11 maniobras. Memoria: 100 MB
+
+== Cafayate a Cachi: 271.1 km, 4 h 05 en 0.0 s
+CAMINO DE TIERRA: 16 km. Asfalto: 255 km.
+  •  A los 196 km: 16 km por Cuesta del Obispo
+Peajes: no figura ninguno.
+  [camino_tierra]
+  km    0.21  doblá a la izquierda: Miguel Hurtado
+  km    0.36  doblá a la izquierda: Silverio Chavarría
+  km    1.38  doblá a la derecha: Gral. Güemes Norte
+  km    2.25  doblá a la derecha: Ruta Nacional 68
+  km  151.69  doblá a la izquierda: 25 de Mayo
+  km  258.55  doblá a la izquierda: Ruta Nacional 40
+  km  270.98  doblá a la izquierda: Benjamin Zorrilla
+  km  271.00  doblá a la derecha
+  km  271.02  doblá a la izquierda
+  km  271.11  llegás
+  10 maniobras. Memoria: 112 MB
+
+¿rosario? 167 ms
+  Rosario (149 km)
+  Rosario del Tala (309 km)
+  Rosario de la Frontera (925 km)
+  Rosario de Lerma (1030 km)
+  Rosario (Barrio de Rafaela · 281 km)
+
+¿belgrano y san martin? 42 ms
+  Belgrano (No encontré esa esquina · calle de Venado Tuerto)
+  San Martín (No encontré esa esquina · calle de Venado Tuerto)
+
+¿moreno y maipu? 29 ms
+  Moreno y Maipú (Esquina · Venado Tuerto · 250 m)
+
+¿san martin y cordoba, rosario? 40 ms
+  Peatonal San Martín y Peatonal Córdoba (Esquina · Rosario · 152 km)
+
+¿castelli 850? 20 ms
+  Castelli (Calle · Venado Tuerto · 350 m · sin la altura exacta)
+
+¿ypf? 137 ms
+  YPF (Estación de servicio · Venado Tuerto · 950 m)
+  YPF (Estación de servicio · Venado Tuerto · 1,4 km)
+  YPF (Estación de servicio · Venado Tuerto · 3,4 km)
+  YPF (Barrio de Rauch · 424 km)
+  YPF (Barrio de Ingeniero White · 556 km)
+
+¿hospital? 29 ms
+  Hospital Alejandro Gutierrez (Hospital · Venado Tuerto · 1,2 km)
+  Hospital (Barrio de Rufino · 90 km)
+  Cruz Roja (Hospital · Venado Tuerto · 400 m)
+  Hospital Doctor Alejandro Gutierrez (Hospital · Venado Tuerto · 1,9 km)
+  Hospital (Barrio de Hernando · 220 km)
+
+¿kartodromo? 13 ms
+  Kartódromo (Club · Venado Tuerto · 2,7 km)
+  Kartodromo Aníbal Martini (Circuito · Hughes · 58 km)
+  Kartódromo Colonia El Rincón (Club · Salto · 170 km)
+  Kartódromo Asfaltado 'Enrique P. Grossi' (Circuito · Chacabuco · 172 km)
+
+¿aeropuerto rosario? 161 ms
+  Unidad Operacional Aeropuerto de Rosario (Policía · Funes · 143 km)
+  Aeropuerto Internacional Rosario (Aeropuerto · Funes · 144 km)
+  Aero Club Rosario del Tala (Aeropuerto · Rosario del Tala · 303 km)
+  Aeródromo Rosario De La Frontera (Aeropuerto · Rosario de la Frontera · 922 km)
+
+¿mar del plata? 14 ms
+  Mar del Plata (616 km)
+  Mar del Plata (Barrio de Coronel Suárez · 410 km)
+  Mar del Plata (Barrio de Caleta Olivia · 1480 km)
+  Mar del Plata (Restaurante · Brandsen · 378 km)
+  Barrio Mar del Plata (781 km)
+
+¿obelisco? 14 ms
+  Obelisco (Atracción · Buenos Aires · 344 km)
