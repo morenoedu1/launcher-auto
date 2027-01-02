@@ -9,8 +9,13 @@ fi
 adb logcat -c
 adb install -r $A/launcher-telefono.apk
 adb shell pm grant ar.launcherauto android.permission.ACCESS_FINE_LOCATION
-adb shell am start -W -n ar.launcherauto/.Principal
-sleep 5
+# recién prendido, el inicio de Android puede aparecer encima y comerse el arranque
+for k in 1 2 3 4; do
+  adb shell am start -W -n ar.launcherauto/.Principal; sleep 5
+  adb logcat -d | grep -A12 "Process: ar.launcherauto" && exit 1
+  adb shell pidof ar.launcherauto && break
+  sleep 10
+done
 adb shell am broadcast -a com.spotify.music.metadatachanged --es track "Tema" --es artist "Prueba" --ei length 200000
 adb shell am broadcast -a com.spotify.music.playbackstatechanged --ez playing true --ei playbackPosition 60000
 sleep 3
