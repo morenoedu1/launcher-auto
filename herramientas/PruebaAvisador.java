@@ -34,7 +34,8 @@ public class PruebaAvisador {
     static final double[] HABLA = {3.4, 1.7, 1.7, 1.6};
     static List<Long> oido = new ArrayList<>(), pasos = new ArrayList<>();
     static int n, preguntas, juntos;
-    static Avisador con(Zona... z) { Avisador a = new Avisador(); a.habla(HABLA); a.zonas(new ArrayList<>(Arrays.asList(z))); return a; }
+    static double adelanto;
+    static Avisador con(Zona... z) { Avisador a = new Avisador(); a.adelanto(adelanto); a.habla(HABLA); a.zonas(new ArrayList<>(Arrays.asList(z))); return a; }
     static Zona z(double rumbo, int limite) { return new Zona("z" + n++, LAT, LON, rumbo, limite, false); }
     static void ver(List<String> d, String que, String... espera) {
         if (!d.equals(Arrays.asList(espera))) throw new AssertionError(que + ": " + d);
@@ -95,6 +96,22 @@ public class PruebaAvisador {
         recorrer(a, 50, new double[][]{{-250, -700}, {-60, -450}, {0, -200}, {0, 600}});
         if (avisos != 1 || pips != 1) throw new AssertionError("curva: " + avisos + " avisos, " + pips + " pips");
         System.out.println("bien: vuelta en U, doblar antes y curva");
+
+        // con el adelanto de 30 metros se oye y suena todo 30 metros antes, y se sigue avisando en cada pasada
+        adelanto = 30;
+        for (int v : new int[]{40, 60, 110}) {
+            oido.clear();
+            pasos.clear();
+            viaje(con(z(N, 60)), 45, v, 3000, 2000, 0, false);
+            for (int i = 0; i < 4; i++) if (Math.abs(oido.get(i) - new int[]{530, 330, 180, 80}[i]) > 5) throw new AssertionError("adelantado, a " + v + ": " + oido);
+            if (pasos.size() != 1 || Math.abs(pasos.get(0) + 30) > 3) throw new AssertionError("adelantado, a " + v + ", pip: " + pasos);
+            System.out.println("bien: adelantado a " + v + ", oídos a " + oido + ", pip a " + pasos);
+        }
+        for (double esquina : new double[]{280, 200, 120, 70}) for (int v : new int[]{20, 40, 60}) vueltas(esquina, v, N);
+        preguntas(1, "pregunta al pasar, adelantado", con(z(N, 60)), 45, 110, 2000, 1000, 0);
+        adelanto = 0;
+        oido.clear();
+        pasos.clear();
 
         preguntas(1, "pregunta una vez al pasar", con(z(N, 60)), 45, 110, 2000, 1000, 0);
         preguntas(1, "también a 160", con(z(N, 60)), 45, 160, 2000, 1000, 0);

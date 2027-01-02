@@ -16,7 +16,13 @@ public final class Navegador {
     private int que, dicho, fuera;
     private boolean empezo;
 
+    /** La posición llega tarde: se avisa todo estos metros antes. */
+    public double adelanto;
+
     public Navegador(Ruta r) { ruta = r; }
+
+    /** Lo que se muestra que falta para una maniobra, igual que lo que se dice. */
+    public double hasta(Ruta.Maniobra m) { return Math.max(0, m.s - s - adelanto); }
 
     /** Después de recalcular: sin saludo. */
     public void seguir() { empezo = true; }
@@ -59,7 +65,7 @@ public final class Navegador {
         while (que < ruta.maniobras.size() - 1 && ruta.maniobras.get(que).s < s - 8) que++;
         if (que != antes) dicho = 0;
         Ruta.Maniobra m = proxima();
-        double d = m.s - s;
+        double d = m.s - s - adelanto;
         if (m.tipo == Ruta.LLEGADA && d < 30) {
             llego = true;
             r.add("llegaste");

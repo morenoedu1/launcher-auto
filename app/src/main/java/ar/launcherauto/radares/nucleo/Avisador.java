@@ -16,6 +16,11 @@ public final class Avisador {
     private double[] habla = {3, 2.3, 1.6, 1.4};
     private double espera;
 
+    /** La posición llega tarde: se avisa todo estos metros antes. */
+    private double adelanto = 30;
+
+    public void adelanto(double metros) { adelanto = metros; }
+
     public void habla(double... segundos) { habla = segundos; }
 
     /** Cuánto esperar para decir lo que devolvió mover(), así el número se escucha justo a esa distancia. */
@@ -68,12 +73,13 @@ public final class Avisador {
         double dMejor = Double.MAX_VALUE;
         for (Zona z : zonas) {
             double d = Punto.distancia(p.lat, p.lon, z.lat, z.lon);
-            if (d < dMejor && fase(d, p.vel) > z.fase && adelante(p, z, d)) {
+            if (d < dMejor && fase(d - adelanto, p.vel) > z.fase && adelante(p, z, d)) {
                 mejor = z;
                 dMejor = d;
             }
         }
         if (mejor == null) return null;
+        dMejor -= adelanto;
 
         boolean primero = mejor.fase == 0, camara = mejor.camara;
         int fase = fase(dMejor, p.vel), limite = primero ? mejor.limite : mejor.dicho;
@@ -116,7 +122,7 @@ public final class Avisador {
         for (Zona z : zonas) {
             if (z.fase == 0 || z.paso || !mismoLado(p, z)) continue;
             double d = Punto.distancia(p.lat, p.lon, z.lat, z.lon), a = Math.toRadians(diferencia(p.rumbo, Punto.hacia(p.lat, p.lon, z.lat, z.lon)));
-            double largo = d * Math.cos(a);
+            double largo = d * Math.cos(a) - adelanto;
             if (d * Math.sin(a) > 45 || largo > p.vel * CADA || largo < -70) continue;
             for (Zona o : zonas) if (Punto.distancia(z.lat, z.lon, o.lat, o.lon) < 50) o.paso = true;
             return Math.max(0, largo / p.vel);
@@ -136,13 +142,13 @@ public final class Avisador {
         for (Zona z : zonas) {
             if (z.fase == 0) continue;
             double d = Punto.distancia(p.lat, p.lon, z.lat, z.lon);
-            if (d < dMejor && adelante(p, z, d)) {
+            if (d < dMejor && d > adelanto && adelante(p, z, d)) {
                 mejor = z;
                 dMejor = d;
             }
         }
         if (mejor == null) return null;
-        return new double[]{dMejor, mejor.dicho, mejor.camara ? 1 : 0, mejor.dicho > 0 && p.vel * 3.6 >= mejor.dicho + 2 ? 1 : 0};
+        return new double[]{dMejor - adelanto, mejor.dicho, mejor.camara ? 1 : 0, mejor.dicho > 0 && p.vel * 3.6 >= mejor.dicho + 2 ? 1 : 0};
     }
 
     /** Los radares avisados que acaba de dejar atrás, una sola vez por pasada. Se llama después de mover(). */

@@ -193,6 +193,18 @@ adb exec-out screencap -p > $V/android-voz-va.png
 adb logcat -d -s Destino Indicaciones | tail -8 | tee $V/voz.txt; grep -q "dicho: .casa" $V/voz.txt; grep -q "empezamos" $V/voz.txt
 adb shell input tap $F; sleep 2; toca 'Terminar el rec'; sleep 1
 adb shell input tap $F; sleep 3; adb exec-out screencap -p > $V/android-microfono.png; adb shell input keyevent 4; sleep 1
+# a Rosario por la ruta 33: ofrece cargar, lleva a la estación y después pregunta si seguimos
+adb shell input tap $F; sleep 3; adb shell input tap 512 100; sleep 1; adb shell input text rosario; sleep 8
+toca 'Rosario&'; sleep 9; toca '(?:Empezar|EMPEZAR)"'; sleep 1; adb exec-out screencap -p > $V/android-estacion.png
+toca '(?:Sí, ver cuáles|SÍ, VER CUÁLES)"'; sleep 1; adb exec-out screencap -p > $V/android-estaciones.png
+toca '[^"]*a [0-9,]+ (?:k?m|metros)"'; sleep 6
+adb logcat -d -s Destino | grep -a "estaci\|parada" | tail -4 | tee $V/estacion.txt; L=$(grep -ao "parada en [-0-9. ]*" $V/estacion.txt | cut -d' ' -f3,4); test -n "$L"
+adb exec-out screencap -p > $V/android-parada.png
+for i in 1 2 3 4; do adb emu geo fix $L 90 8 9 > /dev/null; sleep 1; done; sleep 3
+adb exec-out screencap -p > $V/android-seguimos.png
+toca '(?:Seguir|SEGUIR)"'; sleep 7; adb exec-out screencap -p > $V/android-seguimos-va.png
+adb shell input tap $F; sleep 2; toca 'Terminar el rec'; sleep 1
+for i in 1 2 3; do adb emu geo fix -61.9650 -33.7300 90 8 5 > /dev/null; sleep 1; done
 # un destino con mucha tierra en el medio: tiene que preguntar si la evita
 adb shell input tap $F; sleep 3; adb shell input tap 512 100; sleep 1; adb shell input text cafferata; sleep 8
 toca 'Cafferata&'; sleep 9; adb exec-out screencap -p > $V/android-tierra.png

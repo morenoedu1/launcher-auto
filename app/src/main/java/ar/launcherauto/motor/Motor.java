@@ -70,6 +70,8 @@ public final class Motor {
     public boolean internet;
     /** Todos los radares, para el mapa: {x, y, máxima o 0, 1 si es cámara}. */
     public volatile List<double[]> senales = new ArrayList<>();
+    /** Estaciones de servicio, para el mapa. */
+    public volatile List<Estacion> estaciones = new ArrayList<>();
     /** Avisos de radares prendidos. */
     public boolean radares;
     /** Botón apretado, o -1. */
@@ -210,6 +212,7 @@ public final class Motor {
             for (float[] b : van) if (Math.hypot(a[0] - b[0], a[1] - b[1]) < r * 1.5) libre = false;
             if (libre) van.add(a);
         }
+        surtidores(g, van, Math.max(r, 22));
         for (int i = van.size() - 1; i >= 0; i--) {
             float[] a = van.get(i);
             float x = a[0], y = a[1] - r * 2.3f;
@@ -221,6 +224,36 @@ public final class Motor {
             g.ovalo(x, y, r * .76f, r * .76f, 0xFFFFFFFF);
             if (a[2] > 0) g.texto("" + (int) a[2], x, y, r * (a[2] > 99 ? .78f : 1), true, 1, 0xFF14171B);
             else Iconos.dibujar(g, Iconos.RADAR, "", x, y, r * 1.1f, 0xFF14171B);
+        }
+    }
+
+    /** Estaciones de servicio: un surtidor y la marca. Si no entran todas, quedan las más cercanas; los radares van primero. */
+    private void surtidores(Lienzo g, List<float[]> radares, float r) {
+        if (alto > 1000 && campo < .3) return; // de lejos, en la ciudad serían un amontonamiento
+        List<Object[]> l = new ArrayList<>();
+        for (Estacion e : estaciones) {
+            double x = mx(e.x), y = my(e.y);
+            if (Math.abs(x) > alto * 3 || Math.abs(y) > alto * 3 || x * sR + y * cR < -atras * .5) continue;
+            ver(x, y, 0);
+            if (Math.hypot((sx - CX) / rx, (sy - CY) / ry) < .97) l.add(new Object[]{sx, sy, e.marca});
+        }
+        l.sort((a, b) -> Float.compare((float) b[1], (float) a[1]));
+        List<float[]> van = new ArrayList<>();
+        float h = r * 1.25f, t = r * .78f;
+        for (Object[] a : l) {
+            String s = (String) a[2];
+            float w = h + (s.isEmpty() ? 0 : g.ancho(s, t, true) + r * .5f), x = (float) a[0] - w / 2, y = (float) a[1] - h - r * .45f;
+            boolean libre = true;
+            for (float[] b : van) if (x < b[0] + b[2] + 4 && b[0] < x + w + 4 && y < b[1] + h + 4 && b[1] < y + h + 4) libre = false;
+            for (float[] b : radares) if (b[0] + r > x && b[0] - r < x + w && b[1] > y && b[1] - r * 3.4f < y + h) libre = false;
+            if (!libre) continue;
+            van.add(new float[]{x, y, w});
+            g.raya((float) a[0], (float) a[1], (float) a[0], y + h, r * .16f, 0xFF0F4C3A);
+            g.caja(x - 1.5f, y - 1.5f, w + 3, h + 3, h * .3f, 0xFFFFFFFF);
+            g.caja(x, y, w, h, h * .26f, 0xFF12694F);
+            Iconos.dibujar(g, Iconos.COMBUSTIBLE, "", x + h / 2, y + h / 2, h * .72f, 0xFFFFFFFF);
+            if (!s.isEmpty()) g.texto(s, x + h * .96f, y + h / 2, t, true, 0, 0xFFFFFFFF);
+            if (van.size() >= 12) break;
         }
     }
 
@@ -272,7 +305,7 @@ public final class Motor {
             g.ovalo(sx, sy, 13, 13, 0xFFFFFFFF);
             g.ovalo(sx, sy, 9, 9, auto);
         }
-        String s = "En " + distancia(Math.max(0, m.s - miraDe.s)) + ", " + (m.tipo == Ruta.ROTONDA ? "rotonda, salida " + m.salida : ACCION[m.tipo]);
+        String s = "En " + distancia(miraDe.hasta(m)) + ", " + (m.tipo == Ruta.ROTONDA ? "rotonda, salida " + m.salida : ACCION[m.tipo]);
         float w = g.ancho(s, 21, true) + 36;
         g.caja(CX - w / 2, 126, w, 42, 21, 0xEE14171B);
         g.texto(s, CX, 147, 21, true, 1, 0xFFFFFFFF);
@@ -592,7 +625,7 @@ public final class Motor {
         Ruta.Maniobra m = n.proxima();
         g.caja(884, 616, 74, 74, 16, 0xFF14171B);
         giro(g, m, 921, 653, 52, mezcla(detalle, 0xFFFFFFFF, .2));
-        g.tecno(distancia(Math.max(0, m.s - n.s)), 1224, 610, 32, 2, tinta);
+        g.tecno(distancia(n.hasta(m)), 1224, 610, 32, 2, tinta);
         g.texto(corto(g, que(n, m), 22, 250), 1224, 643, 22, true, 2, tinta);
         g.texto(radarCerca != null ? radar() : llegada(n), 1186, 678, 19, radarCerca != null, 2, radarCerca != null ? tinta : suave);
         parlante(g, 1207, 678, tinta);

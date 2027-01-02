@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import ar.launcherauto.motor.Buscador;
+import ar.launcherauto.motor.Estacion;
 import ar.launcherauto.motor.Mapa;
 import ar.launcherauto.motor.Navegador;
 import ar.launcherauto.motor.Paquete;
@@ -154,6 +155,52 @@ final class Navegacion {
         locutor.indicar(l);
     }
 
+    private List<Estacion> estaciones;
+
+    interface Estaciones { void estaciones(List<Estacion> l); }
+    interface EnCamino { void estaciones(List<Estacion.EnCamino> l); }
+
+    private List<Estacion> estaciones() {
+        if (estaciones == null) try {
+            long t = System.currentTimeMillis();
+            estaciones = Estacion.leer(p.lugares());
+            Log.i("Destino", estaciones.size() + " estaciones de servicio en " + (System.currentTimeMillis() - t) + " ms");
+        } catch (IOException | RuntimeException e) {
+            Log.w("Destino", e);
+            return new ArrayList<>();
+        }
+        return estaciones;
+    }
+
+    /** Todas, para el mapa. */
+    void estaciones(Estaciones r) {
+        hilo.execute(() -> {
+            List<Estacion> l = estaciones();
+            h.post(() -> r.estaciones(l));
+        });
+    }
+
+    /** Las que quedan por delante en un camino. */
+    void enCamino(Ruta q, double desde, EnCamino r) {
+        hilo.execute(() -> {
+            List<Estacion.EnCamino> l = new ArrayList<>();
+            for (Estacion.EnCamino e : Estacion.enCamino(estaciones(), q)) if (e.s > desde + 300) l.add(e);
+            Log.i("Destino", l.size() + " estaciones en el camino, " + Math.round(q.nacional() / 1000) + " km de ruta nacional");
+            h.post(() -> r.estaciones(l));
+        });
+    }
+
+    void preguntarEstacion() { locutor.indicar(Collections.singletonList("buscar_estacion")); }
+
+    /** Adónde va el camino en marcha. */
+    Buscador.Lugar destino() {
+        Buscador.Lugar l = new Buscador.Lugar();
+        l.nombre = nav.ruta.destino;
+        l.x = dx;
+        l.y = dy;
+        return l;
+    }
+
     void preguntarTierra() { locutor.indicar(java.util.Arrays.asList("camino_tierra", "evitar_tierra")); }
 
     void empezar(Ruta r, double ax, double ay, boolean simulado) {
@@ -190,6 +237,7 @@ final class Navegacion {
     void mover(double x, double y, double v, double rumbo) {
         Navegador n = nav;
         if (n == null) return;
+        n.adelanto = simulando ? 0 : Locutor.adelanto(c);
         locutor.indicar(n.mover(x, y, v));
         if (n.llego) {
             c.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().remove("pendiente").apply();

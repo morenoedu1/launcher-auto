@@ -29,6 +29,21 @@ public final class Ruta {
     public double largo() { return metros[metros.length - 1]; }
     public double tiempo() { return segundos[segundos.length - 1]; }
 
+    private static final java.util.regex.Pattern NACIONAL = java.util.regex.Pattern.compile("(?i)\\bruta nacional\\b|^ruta \\d|\\bautopista\\b|\\bautov[ií]a\\b|\\bRN ?\\d");
+
+    /** Metros por rutas nacionales, autovías y autopistas. */
+    public double nacional() {
+        double t = 0;
+        String antes = null;
+        boolean era = false;
+        for (int i = 1; i < x.length; i++) {
+            String n = calle[i].nombre;
+            if (n != antes) era = (antes = n) != null && NACIONAL.matcher(n).find();
+            if (era) t += metros[i] - metros[i - 1];
+        }
+        return t;
+    }
+
     /** Último punto que quedó atrás a esos metros de la salida. */
     public int indice(double s) {
         int i = java.util.Arrays.binarySearch(metros, s);

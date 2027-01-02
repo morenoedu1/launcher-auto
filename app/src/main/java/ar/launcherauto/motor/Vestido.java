@@ -123,7 +123,7 @@ final class Vestido {
             int f = e.cartel == Estilo.DETALLE ? m.detalle : e.cartel, c = f >>> 24 < 9 ? m.detalle : e.cartel == Estilo.DETALLE ? Estilo.encima(f) : Estilo.legible(m.detalle, f, Estilo.encima(f));
             if (f >>> 24 > 8) g.caja(x - 37, y - 37, 74, 74, e.cartelR, f);
             Motor.giro(g, q, x, y, 52, c);
-            g.tecno(Motor.distancia(Math.max(0, q.s - n.s)), 1230, 616, 32, 2, e.tinta);
+            g.tecno(Motor.distancia(n.hasta(q)), 1230, 616, 32, 2, e.tinta);
             g.texto(Motor.corto(g, m.que(n, q), 21, 236), 1230, 649, 21, true, 2, e.tinta);
             g.texto(Motor.corto(g, m.radarCerca != null ? m.radar() : m.llegada(n), 18, 214), 1192, 680, 18, m.radarCerca != null, 2, m.radarCerca != null ? e.tinta : e.suave);
             m.parlante(g, 1213, 680, e.tinta);

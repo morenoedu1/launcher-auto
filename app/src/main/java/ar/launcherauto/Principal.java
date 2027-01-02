@@ -51,6 +51,11 @@ import android.text.Spanned;
 import android.text.style.RelativeSizeSpan;
 import java.util.Calendar;
 import ar.launcherauto.motor.Viajes;
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.util.Arrays;
+import ar.launcherauto.motor.Estacion;
+import ar.launcherauto.motor.Navegador;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 
@@ -95,6 +100,7 @@ public final class Principal extends Activity implements LocationListener {
     private List<Estilo> estilos = new ArrayList<>();
     private Navegacion navegacion;
     private int senales = -1;
+    private boolean pedidas;
     private int segundos;
     private boolean pidiendo;
     private final Handler reloj = new Handler(Looper.getMainLooper());
@@ -251,6 +257,11 @@ Locale ar = new Locale("es", "AR");
                 motor.senales = s;
             }).start();
         }
+        if (!pedidas) {
+            pedidas = true;
+            navegacion.estaciones(l -> motor.estaciones = l);
+        }
+        preguntarSiSigue();
         motor.volumen = Locutor.volumen(this);
         motor.nav = navegacion.nav;
         if (navegacion.simulando && navegacion.nav != null) {
@@ -436,10 +447,16 @@ Locale ar = new Locale("es", "AR");
 
     private void destino() {
         if (navegacion.nav == null) { pedirDestino(); return; }
-        mostrar(new AlertDialog.Builder(this).setTitle("Vas a " + navegacion.nav.ruta.destino).setItems(new String[]{"Terminar el recorrido", "Volumen de las indicaciones", "Elegir otro destino", "Guardar donde estoy ahora"}, (d, w) -> {
+        JSONObject o = simulandoCamino ? null : sigue();
+        List<String> q = new ArrayList<>(Arrays.asList("Terminar el recorrido", "Volumen de las indicaciones", "Elegir otro destino", "Guardar donde estoy ahora"));
+        if (!simulandoCamino) q.add("Estaciones de servicio en el camino");
+        if (o != null) q.add("Seguir directo a " + o.optString("nombre"));
+        mostrar(new AlertDialog.Builder(this).setTitle("Vas a " + navegacion.nav.ruta.destino + (o != null ? ", y después a " + o.optString("nombre") : "")).setItems(q.toArray(new String[0]), (d, w) -> {
             if (w == 0) terminarCamino();
             else if (w == 1) volumen();
             else if (w == 2) pedirDestino();
+            else if (w == 4) estacionesPorDelante();
+            else if (w == 5) seguirViaje();
             else new Destinos(this, navegacion, datos, guia.x, guia.y, null).guardarAca();
         }));
     }
@@ -551,8 +568,128 @@ Locale ar = new Locale("es", "AR");
         navegacion.contar(r.detalle, q > 0, sabe);
         AlertDialog a = new AlertDialog.Builder(this).setTitle(l.nombre).setMessage(medida(r) + (r.detalle == null ? "" : "\n\n" + r.detalle.texto()) + nota + (q == 0 ? "\nRadares: no figura ninguno." : "\nRadares o cámaras: " + q + ".")
                 + "\n\nEl mapa no sabe de cortes ni de tránsito: mandan los carteles.")
-                .setPositiveButton("Empezar", (d, w) -> empezar(r, l, false)).setNeutralButton("Simular", (d, w) -> empezar(r, l, true)).setNegativeButton("Cancelar", null).create();
-        contarAtras(a, solo ? 8 : 0, "Empezar", () -> empezar(r, l, false));
+                .setPositiveButton("Empezar", (d, w) -> salir(r, l)).setNeutralButton("Simular", (d, w) -> empezar(r, l, true)).setNegativeButton("Cancelar", null).create();
+        contarAtras(a, solo ? 8 : 0, "Empezar", () -> salir(r, l));
+    }
+
+    // ---- estaciones de servicio ----
+    /** Antes de arrancar: con más de diez kilómetros de ruta nacional, ofrece parar a cargar. Si no se contesta, arranca. */
+    private void salir(Ruta r, Buscador.Lugar l) {
+        if (r.nacional() < 10000) { empezar(r, l, false); return; }
+        navegacion.enCamino(r, 0, e -> {
+            if (isFinishing()) return;
+            if (e.isEmpty()) {
+                Toast.makeText(this, "No figura ninguna estación de servicio en el camino", Toast.LENGTH_LONG).show();
+                empezar(r, l, false);
+                return;
+            }
+            navegacion.preguntarEstacion();
+            AlertDialog a = new AlertDialog.Builder(this).setTitle("¿Buscar una estación de servicio en el camino?")
+                    .setMessage((e.size() == 1 ? "Hay una: " : "Hay " + e.size() + ". La primera es ") + e.get(0).e.nombre + ", a " + Motor.distancia(e.get(0).s) + ".")
+                    .setPositiveButton("No, seguir", (d, w) -> empezar(r, l, false)).setNegativeButton("Sí, ver cuáles", (d, w) -> elegirEstacion(e, 0, l, r.sinTierra, () -> empezar(r, l, false)))
+                    .setOnCancelListener(d -> empezar(r, l, false)).create();
+            contarAtras(a, 12, "No, seguir", () -> empezar(r, l, false));
+        });
+    }
+
+    /** despues: adónde se sigue al salir de la estación. no: qué hacer si no elige ninguna. */
+    private void elegirEstacion(List<Estacion.EnCamino> e, double desde, Buscador.Lugar despues, boolean sinTierra, Runnable no) {
+        List<CharSequence> o = new ArrayList<>();
+        for (Estacion.EnCamino q : e) {
+            String t = q.e.nombre;
+            SpannableString s = new SpannableString(t + "\na " + Motor.distancia(q.s - desde));
+            s.setSpan(new RelativeSizeSpan(.75f), t.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            o.add(s);
+        }
+        mostrar(new AlertDialog.Builder(this).setTitle("¿En cuál paramos?").setItems(o.toArray(new CharSequence[0]), (d, w) -> parar(e.get(w).e, despues, sinTierra, no))
+                .setNegativeButton("Seguir sin parar", (d, w) -> no.run()).setOnCancelListener(d -> no.run()));
+    }
+
+    private void parar(Estacion e, Buscador.Lugar despues, boolean sinTierra, Runnable no) {
+        motor.aviso = "Buscando el camino…";
+        navegacion.calcular(guia.x, guia.y, guia.vel > 5 ? guia.rumbo : Double.NaN, e.x, e.y, e.nombre, sinTierra, r -> {
+            motor.aviso = null;
+            if (isFinishing()) return;
+            if (r == null) {
+                Toast.makeText(this, "No encontré cómo llegar a esa estación", Toast.LENGTH_LONG).show();
+                no.run();
+                return;
+            }
+            Buscador.Lugar l = new Buscador.Lugar();
+            l.tipo = "parada";
+            l.nombre = e.nombre;
+            l.x = e.x;
+            l.y = e.y;
+            new Destinos(this, navegacion, datos, guia.x, guia.y, null).anotarReciente(despues);
+            empezar(r, l, false);
+            // queda guardado: al cargar se apaga el auto
+            try {
+                datos.edit().putString("sigue", new JSONObject().put("nombre", despues.nombre).put("x", despues.x).put("y", despues.y).put("sinTierra", sinTierra).put("cuando", System.currentTimeMillis()).toString()).apply();
+            } catch (JSONException x) {
+                Log.w("Destino", x);
+            }
+            Log.i("Destino", "parada en " + (e.x / Mapa.UNI - 180) + " " + (e.y / Mapa.UNI - 90) + ", después " + despues.nombre);
+            Toast.makeText(this, "Primero a " + e.nombre + ". Después seguimos a " + despues.nombre + ".", Toast.LENGTH_LONG).show();
+        });
+    }
+
+    /** El destino que quedó para después de cargar, o null. */
+    private JSONObject sigue() {
+        try {
+            JSONObject o = new JSONObject(datos.getString("sigue", "{}"));
+            return o.has("x") && System.currentTimeMillis() - o.getLong("cuando") < 12 * 3600000L ? o : null;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    private static Buscador.Lugar lugar(JSONObject o) {
+        Buscador.Lugar l = new Buscador.Lugar();
+        l.nombre = o.optString("nombre");
+        l.x = o.optDouble("x");
+        l.y = o.optDouble("y");
+        return l;
+    }
+
+    private boolean preguntado;
+
+    /** Al llegar a la estación, o al volver a prender el auto. */
+    private void preguntarSiSigue() {
+        if (preguntado || motor.aviso != null || navegacion.nav != null && !navegacion.nav.llego || !guia.hayPosicion) return;
+        JSONObject o = sigue();
+        if (o == null) return;
+        preguntado = true;
+        mostrar(new AlertDialog.Builder(this).setTitle("¿Seguimos a " + o.optString("nombre") + "?").setMessage("Cuando termines de cargar, tocá Seguir.").setCancelable(false)
+                .setPositiveButton("Seguir", (d, w) -> seguirViaje()).setNegativeButton("Terminar el viaje", (d, w) -> datos.edit().remove("sigue").apply()));
+    }
+
+    private void seguirViaje() {
+        JSONObject o = sigue();
+        if (o == null) return;
+        Buscador.Lugar l = lugar(o);
+        motor.aviso = "Buscando el camino…";
+        navegacion.calcular(guia.x, guia.y, guia.vel > 5 ? guia.rumbo : Double.NaN, l.x, l.y, l.nombre, o.optBoolean("sinTierra"), r -> {
+            motor.aviso = null;
+            if (isFinishing()) return;
+            if (r != null) empezar(r, l, false);
+            else {
+                preguntado = false;
+                Toast.makeText(this, "No encontré el camino. Probá de nuevo en un rato.", Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void estacionesPorDelante() {
+        Navegador n = navegacion.nav;
+        if (n == null) return;
+        JSONObject o = sigue();
+        Buscador.Lugar l = o != null ? lugar(o) : navegacion.destino();
+        double s = n.s;
+        navegacion.enCamino(n.ruta, s, e -> {
+            if (isFinishing()) return;
+            if (e.isEmpty()) Toast.makeText(this, "No figura ninguna estación de servicio por delante en el camino", Toast.LENGTH_LONG).show();
+            else elegirEstacion(e, s, l, n.ruta.sinTierra, () -> { });
+        });
     }
 
     // ---- recorridos ----
@@ -615,14 +752,17 @@ Locale ar = new Locale("es", "AR");
             guardarLugar();
             guia.simularRuta(r);
         } else {
-            new Destinos(this, navegacion, datos, guia.x, guia.y, null).anotarReciente(l);
+            if (!l.tipo.equals("parada")) new Destinos(this, navegacion, datos, guia.x, guia.y, null).anotarReciente(l);
             if (!permiso()) escucharGps();
         }
+        if (!simulado) datos.edit().remove("sigue").apply();
+        preguntado = false;
         navegacion.empezar(r, l.x, l.y, simulado);
         motor.nav = navegacion.nav;
     }
 
     private void terminarCamino() {
+        if (!simulandoCamino) datos.edit().remove("sigue").apply();
         navegacion.terminar();
         motor.nav = null;
         if (simulandoCamino) guia.terminarSimulacion();
@@ -731,6 +871,12 @@ Locale ar = new Locale("es", "AR");
                     mostrar(b);
                 } else opcionRadares("Volumen de la voz", fuerzas, Locutor.fuerza(this), q -> datos.edit().putInt("radaresFuerza", q).apply());
             }));
+        });
+        int[] metros = {0, 15, 30, 45, 60};
+        o.put("Adelantar los avisos: " + (Locutor.adelanto(this) == 0 ? "no" : Locutor.adelanto(this) + " metros"), () -> {
+            int cual = 0;
+            for (int i = 0; i < metros.length; i++) if (metros[i] == Locutor.adelanto(this)) cual = i;
+            mostrar(new AlertDialog.Builder(this).setTitle("Adelantar todos los avisos").setSingleChoiceItems(new String[]{"No adelantar", "15 metros", "30 metros", "45 metros", "60 metros"}, cual, (d, w) -> datos.edit().putInt("adelanto", metros[w]).apply()).setPositiveButton("Listo", null));
         });
         o.put("Acerca de", () -> {
             mostrar(new AlertDialog.Builder(this).setTitle("Acerca de").setMessage("Calles, edificios, lugares y radares: © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright).\n\nEl mapa está guardado en el equipo y no usa internet. Los radares pueden estar incompletos o desactualizados.\n\nVoz: Piper, es_AR daniela, sobre grabaciones de OpenSLR 61, con licencia CC BY-SA 4.0. Letras: Oxanium, DM Sans, Crimson Text y DejaVu, con licencias libres.\n\nFluidez: " + Math.round(pantalla.porSegundo) + " cuadros por segundo.").setPositiveButton("Listo", null));

@@ -79,6 +79,9 @@ final class Locutor {
     /** Para los avisos y las indicaciones. Android no deja elegir cuánto baja la música: o la baja él, o se pausa y sigue sola al terminar. */
     static boolean pausaMusica(Context c) { return c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean("radaresPausan", true); }
 
+    /** Metros que se adelantan todos los avisos, porque la posición del GPS llega tarde. */
+    static int adelanto(Context c) { return c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("adelanto", 30); }
+
     /** Cuánto más fuerte que lo normal habla: 0, 1 o 2. Vale para los radares, y para las indicaciones si están en alto. */
     static int fuerza(Context c) { return Math.max(0, Math.min(2, c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("radaresFuerza", 1))); }
 

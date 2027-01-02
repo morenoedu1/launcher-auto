@@ -187,6 +187,7 @@ public final class Radares extends Service implements LocationListener {
             lat = q[0];
             lon = q[1];
         }
+        avisador.adelanto(Locutor.adelanto(this));
         String t = avisador.mover(new Punto(lat, lon, l.getSpeed(), rumbo, ms));
         if (t != null) {
             Log.i("Radares", "aviso: " + t);
