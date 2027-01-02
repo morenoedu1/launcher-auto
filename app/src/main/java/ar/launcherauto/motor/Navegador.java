@@ -15,6 +15,8 @@ public final class Navegador {
     private double vel;
     private int que, dicho, fuera;
     private boolean empezo, entro;
+    /** Lo más cerca que estuvo del camino mientras no entraba. */
+    private double lejos = 800;
 
     /** La posición llega tarde: se avisa todo estos metros antes. */
     public double adelanto;
@@ -55,7 +57,8 @@ public final class Navegador {
         if (p[1] > 60) p = proyectar(x, y, 0, ruta.largo()); // atajo, o reaparece después de un túnel
         vel = v;
         // saliendo de un estacionamiento o una estación de servicio: todavía no llegó a la calle, no está perdido
-        if (!entro && p[1] > 45 && p[1] < (empezo ? 90 : 150)) {
+        if (!entro && p[1] > 45 && p[1] < lejos + 60) {
+            lejos = Math.min(lejos, p[1]);
             s = p[0];
             if (!empezo) {
                 empezo = true;
