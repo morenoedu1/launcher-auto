@@ -14,7 +14,7 @@ public final class Navegador {
     public volatile boolean llego, perdido;
     private double vel;
     private int que, dicho, fuera;
-    private boolean empezo;
+    private boolean empezo, entro;
 
     /** La posición llega tarde: se avisa todo estos metros antes. */
     public double adelanto;
@@ -54,6 +54,16 @@ public final class Navegador {
         double[] p = proyectar(x, y, s - 120, s + Math.max(350, v * 8));
         if (p[1] > 60) p = proyectar(x, y, 0, ruta.largo()); // atajo, o reaparece después de un túnel
         vel = v;
+        // saliendo de un estacionamiento o una estación de servicio: todavía no llegó a la calle, no está perdido
+        if (!entro && p[1] > 45 && p[1] < (empezo ? 90 : 150)) {
+            s = p[0];
+            if (!empezo) {
+                empezo = true;
+                r.add("empezamos");
+            }
+            return r;
+        }
+        if (p[1] <= 45) entro = true;
         if (p[1] > 45) {
             if (v > 1.5 && ++fuera >= 4) perdido = true;
             return r;
